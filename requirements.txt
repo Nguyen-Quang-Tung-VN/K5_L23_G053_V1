@@ -1,0 +1,9 @@
+ultralytics>=8.4.0      # YOLO26
+pycocotools>=2.0.7
+numpy
+pandas
+pyyaml
+tqdm
+pillow
+matplotlib
+gradio>=4.0             # demo

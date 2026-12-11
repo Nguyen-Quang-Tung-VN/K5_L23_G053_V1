@@ -1,0 +1,32 @@
+# 07 — Nhật ký thí nghiệm (V1 — 5-class ADAS, 960px)
+
+> Ghi mỗi lần chạy. Chỉ số chính: `mAP@50` (phụ: `mAP@50:95`), lấy từ `runs/results.csv` (slice `all` và `test_hard`).
+> Cấu hình V1: 5 class ADAS (`pedestrian`, `car`, `truck`, `bus`, `traffic sign`), `min_box_size=16`, `yolo26m.pt`, `imgsz=960` (L4/A100 `batch=16`, T4 `batch=8`).
+
+## Bảng tổng
+| Ngày | Vòng | Exp | Init | Ảnh mới | Ảnh dễ | mAP50 | mAP | mAP50 test_hard | mAP50 night | AP50 bus | AP50 truck | GPU giờ | Người chạy | Ghi chú |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| | 0 | baseline | yolo26m.pt | 15000 | – | | | | | | | | Hưng | 50 epochs, `imgsz=960` |
+| | 1 | E0_continue | baseline | 0 | 4000 | | | | | | | | Học | đối chứng, không thể thắng; 30 epochs |
+| | 1 | E1_random | baseline | 4000 | 0 | | | | | | | | Hưng | 30 epochs, chọn ngẫu nhiên 4.000 ảnh |
+| | 1 | E2_hard100 | baseline | 4000 | 0 | | | | | | | | Thế Anh | 100% hard, 30 epochs |
+| | 1 | E3_mix70 | baseline | 2800 | 1200 | | | | | | | | Tùng | 70:30 hard:easy, 30 epochs |
+| | 1 | E4_mix50 | baseline | 2000 | 2000 | | | | | | | | A Tuấn | 50:50 hard:easy, 30 epochs |
+| | 1 | E5_uncertainty | baseline | 2800 | 1200 | | | | | | | | Tùng | label-free uncertainty, 30 epochs |
+| | 2 | (winner) | round_1 winner | | | | | | | | | | | |
+
+## Quyết định
+| Ngày | Quyết định | Lý do / số liệu |
+|---|---|---|
+| | | |
+
+## Thay đổi config
+| Ngày | Khoá | Cũ → Mới | Lý do |
+|---|---|---|---|
+| | | | |
+
+## Ghi chú Vòng 1 (Mining & Selection)
+- (Cập nhật sau khi chạy `mine,build,review` vòng 1 và chấm mắt `review_sheet.csv`.)
+
+## Kết quả kiểm định Bootstrap 95% CI (`mAP@50`, Vòng 1)
+- (Cập nhật từ `runs/round_1/significance/bootstrap_ci.md`.)

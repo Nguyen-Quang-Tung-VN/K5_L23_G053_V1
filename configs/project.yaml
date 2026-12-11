@@ -1,0 +1,142 @@
+# =====================================================================
+# Hard Example Fine-Tuning — BDD100K — Object Detection
+# File cấu hình DUY NHẤT của dự án. Mỗi vòng chỉ sửa config, không sửa code.
+# Đường dẫn tương đối được tính từ thư mục gốc dự án.
+# Có thể ghi đè bằng biến môi trường: BDD_ROOT, WORK_DIR, RUNS_DIR.
+# =====================================================================
+
+project_name: hard-example-finetuning-bdd100k-adas-v1
+seed: 42
+
+paths:
+  bdd_root: data/raw/bdd100k            # thư mục giải nén bdd100k_images_100k.zip + bdd100k_labels.zip
+  images_train: images/100k/train       # tương đối so với bdd_root
+  images_val: images/100k/val
+  # auto = tự tìm trong bdd_root, nhận cả 3 định dạng nhãn BDD:
+  #   det_20/det_{split}.json | bdd100k_labels_images_{split}.json | labels/100k/{split}/*.json (mỗi ảnh 1 file)
+  labels_train: auto
+  labels_val: auto
+  work_dir: data/work                   # dataset YOLO + metadata (Colab: /content/work cho nhanh)
+  runs_dir: runs                        # model, kết quả (Colab: để trên Drive cho bền)
+
+image_size: [1280, 720]                 # mọi ảnh BDD100K đều 1280x720
+
+classes:                                # thứ tự = class id của YOLO (5 class ADAS cốt lõi)
+  - pedestrian
+  - car
+  - truck
+  - bus
+  - traffic sign
+
+category_aliases:                       # tên class ở định dạng nhãn BDD cũ -> tên chuẩn
+  person: pedestrian
+
+rare_classes: [bus, truck]
+small_area: 1024                                   # box < 32x32 px = vật nhỏ (chuẩn COCO)
+
+# ---------------------------------------------------------------------
+# 1. Chia dữ liệu (xem docs/03_chia_du_lieu.md)
+# ---------------------------------------------------------------------
+split:
+  stratify_by: [timeofday, weather]
+  n_base: 15000        # train baseline
+  n_pool: 20000        # mỏ đào hard example (>= 5 x budget_k)
+  n_dev: 2000          # early stopping / chọn siêu tham số
+  n_test: null         # null = toàn bộ BDD val (10.000). KHÔNG đào trên tập này.
+  link_mode: symlink   # symlink | hardlink | copy  (Windows không quyền admin -> tự lùi về copy)
+  drop_empty: true     # bỏ ảnh không có box nào thuộc 5 class ADAS
+  min_box_size: 16     # px, ADAS ROI filter: bỏ box quá bé/mơ hồ (< 16 px) đồng nhất trên cả train và val
+
+# Lát cắt cấp ảnh để đánh giá — định nghĩa bằng METADATA, không bằng lỗi model.
+slices:
+  daytime:   {timeofday: [daytime]}
+  night:     {timeofday: [night]}
+  dawn_dusk: {timeofday: [dawn/dusk]}
+  rain_snow: {weather: [rainy, snowy]}
+  has_rare:  {has_rare: true}
+  many_small: {min_small: 15}
+  crowded:   {min_boxes: 30}
+test_hard_union: [night, rain_snow, has_rare]     # D_test_hard = hợp các lát cắt này
+
+# ---------------------------------------------------------------------
+# 2. Baseline
+# ---------------------------------------------------------------------
+baseline:
+  model: yolo26m.pt    # ADAS baseline 960px (L4/A100 -> batch 16; T4 -> batch 8)
+  imgsz: 960
+  epochs: 50
+  batch: 16
+  optimizer: auto
+  patience: 12
+  workers: 8
+  cache: false         # 'ram' nếu Colab High-RAM
+
+# ---------------------------------------------------------------------
+# 3. Đào hard example (xem docs/04_phuong_phap_finetune.md)
+# ---------------------------------------------------------------------
+mining:
+  pred_conf_save: 0.05   # lưu mọi prediction >= ngưỡng này (để phân tích lại không cần chạy model)
+  conf_thr: 0.30         # prediction >= ngưỡng này mới tính là "model đã báo"
+  iou_match: 0.50        # IoU tối thiểu để là TP
+  iou_good: 0.75         # TP nhưng IoU < ngưỡng này = box lệch (loose)
+  fn_weight: 1.0         # bỏ sót
+  fp_weight: 1.0         # báo nhầm nền / trùng
+  cls_conf_weight: 1.0   # nhầm class
+  loc_weight: 0.5        # box lệch
+  class_weight_power: 0.5   # w_c = (1/freq_c)^power, chuẩn hoá mean=1
+  class_weight_cap: rare    # rare = không class nào nặng hơn class nặng nhất trong rare_classes | null = không cap | số = trần x trung bình
+  normalize: sqrt_gt     # none | sqrt_gt  (chống thiên vị ảnh đông vật thể)
+  review_top_n: 200      # số ảnh top render ra để người kiểm tra nhãn nhiễu
+  unc_conf_min: 0.10     # E5: điểm bất định KHÔNG cần nhãn, tính từ prediction có conf >= ngưỡng này
+
+# ---------------------------------------------------------------------
+# 4. Fine-tune + ma trận thí nghiệm
+# ---------------------------------------------------------------------
+finetune:
+  epochs: 30
+  optimizer: SGD       # đặt rõ: 'auto' của Ultralytics sẽ bỏ qua lr0
+  lr0: 0.001           # ~1/10 lr khi train từ đầu
+  lrf: 0.1
+  warmup_epochs: 1
+  close_mosaic: 3
+  freeze: null         # 10 = freeze backbone (ablation)
+  imgsz: 960
+  batch: 16
+  patience: 10
+  workers: 8
+
+budget_k: 4000         # số ảnh fine-tune, CỐ ĐỊNH giữa các thí nghiệm
+easy_source: base      # base: replay D_base (không tốn nhãn mới) | pool_easy: ảnh điểm thấp nhất trong pool
+
+experiments:           # n_new = ảnh MỚI từ pool (tốn nhãn) ; n_easy = ảnh dễ trộn thêm
+  # source: hard (cần nhãn pool) | uncertainty (không cần nhãn) | random | none (không thêm ảnh mới)
+  E0_continue: {source: none,  n_new: 0,    n_easy: 4000, control: true}  # đối chứng "chỉ train thêm trên D_base"
+  E1_random:  {source: random, n_new: 4000, n_easy: 0}     # đối chứng bắt buộc
+  E2_hard100: {source: hard,   n_new: 4000, n_easy: 0}     # phương pháp 1: 100% edge case
+  E3_mix70:   {source: hard,   n_new: 2800, n_easy: 1200}  # phương pháp 2: trộn 70:30
+  E4_mix50:   {source: hard,   n_new: 2000, n_easy: 2000}  # ablation tỷ lệ trộn 50:50
+  E5_uncertainty: {source: uncertainty, n_new: 2800, n_easy: 1200}  # như E3 nhưng chọn ảnh KHÔNG cần nhãn
+# control: true = không bao giờ được chọn làm winner (vẫn hiện trong bảng so sánh)
+
+rounds:
+  1: {experiments: [E0_continue, E1_random, E2_hard100, E3_mix70, E4_mix50, E5_uncertainty]}
+  2: {experiments: [auto]}   # auto = lặp lại cấu hình thắng của vòng trước, khởi tạo từ model thắng
+
+winner_metric: mAP50         # mAP50 (chính) | mAP (phụ) | ...
+winner_slice: all            # all | test_hard | night | ...
+
+# Khoảng tin cậy: paired bootstrap theo ảnh trên D_test (python -m pipeline.significance --round 1)
+significance:
+  n_boot: 500                # số lần lấy mẫu lại (CPU; giảm --n-boot 200 nếu vội)
+  reference: [E1_random, E0_continue, baseline]   # so mỗi thí nghiệm với các mốc này
+  slices: [all, test_hard]   # thêm night, rain_snow, has_rare nếu dư thời gian (mỗi slice ~ cùng thời gian)
+
+# ---------------------------------------------------------------------
+# 5. Đánh giá
+# ---------------------------------------------------------------------
+eval:
+  conf: 0.001
+  max_det: 300
+  imgsz: 960
+  batch: 16
+  chunk: 32            # số ảnh mỗi lần gọi predict (mine + eval); 32 an toàn cho cả T4 16GB và L4 22GB
