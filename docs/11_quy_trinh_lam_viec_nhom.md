@@ -8,7 +8,7 @@
 |---|---|---|
 | Code, config, docs | GitHub `Nguyen-Quang-Tung-VN/K5_L23_G053_V1` | Mọi người, qua Pull Request |
 | Dữ liệu gốc BDD100K (zip) | Drive: thư mục `BDD100K` (chỉ đọc) | Không ai sửa |
-| Dữ liệu đã chia `work.zip` | Drive: `K5_L23_G053_V1_shared/data/` | P4, một lần (notebook 01, sau `verify_data`) |
+| Dữ liệu đã chia `work.zip` | Drive [K5_L23_G053_V1_shared](https://drive.google.com/drive/folders/1-xaNP9FjkjPPGRXkCBAb42xu-cYbq3p8): `K5_L23_G053_V1_shared/data/` | P4, một lần (notebook 01, sau `verify_data`) |
 | Model + kết quả (`runs/`) | Drive: `K5_L23_G053_V1_shared/runs/` | Pipeline tự ghi |
 | Bảng tổng số liệu | `K5_L23_G053_V1_shared/runs/results.csv` | Tự gom sau mỗi lần eval |
 | Nhật ký + quyết định | `docs/07_nhat_ky_thi_nghiem.md` | Người chạy thí nghiệm |

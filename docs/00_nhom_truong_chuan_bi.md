@@ -18,7 +18,7 @@
       > ⚠️ File nhãn hợp lệ là `bdd100k_det_20_labels_trainval.zip` (**~53 MB**, chứa `det_train.json` + `det_val.json`).
       > `bdd100k_det_20_labels.zip` (**~221 MB**) tải từ mirror Berkeley `dl.yf.io` bị **đóng gói sai** (bên trong là ảnh
       > `test/*.jpg`, không có `.json` nhãn) → **không dùng**. Notebook 01 tự mở từng zip và chỉ dùng file chứa đủ 2 JSON.
-- [ ] Tạo thư mục nhóm **K5_L23_G053_V1_shared** trên Drive của cậu, chia sẻ quyền **Người chỉnh sửa** cho 4 người:
+- [x] Thư mục nhóm **[K5_L23_G053_V1_shared](https://drive.google.com/drive/folders/1-xaNP9FjkjPPGRXkCBAb42xu-cYbq3p8)** trên Drive (đường dẫn Colab: `/content/drive/MyDrive/K5_L23_G053_V1_shared`), chia sẻ quyền **Người chỉnh sửa** cho 4 người:
 ```
 K5_L23_G053_V1_shared/
 ├── data/       ← work.zip (dữ liệu đã chia, P4 tạo)
@@ -47,7 +47,7 @@ Ngày 1 mọi việc phụ thuộc `work.zip`. Nếu nhóm trưởng tạo trư�
 - [ ] Chạy lần lượt: Setup → 1 (smoke test) → 2 (giải nén) → 3 (`prepare_data`) → 4 (`verify_data`, phải in `VERIFY PASSED`)
       → 5 (zip `work.zip`) → 6 (checklist M1, gửi Hưng). ~45 phút.
 - [ ] Nhìn `sample_boxes_check.jpg` (mục 4 hiển thị sẵn): box ôm sát vật thể, đúng tên class.
-- [ ] Đọc `data_selection_report.md` (mục 4 hiển thị sẵn): base 15.000 / pool 20.000 / dev 2.000 / test ~10.000; tỷ lệ night ~40% ở mọi bộ; tổng trùng = 0; nhãn là `det_20`.
+- [ ] Đọc `data_selection_report.md` (mục 4 hiển thị sẵn): base 10.000 / pool 20.000 / dev 2.000 / test ~10.000; tỷ lệ night ~40% ở mọi bộ; tổng trùng = 0; nhãn là `det_20`.
 - [ ] Tải `K5_L23_G053_V1_shared/data/03b_chon_du_lieu_va_ly_do.md` về, commit vào `docs/` (bản báo cáo dùng cho thuyết trình).
 - [ ] Nếu báo lỗi không tìm thấy nhãn: chạy `!find /content/raw -maxdepth 4 -type d` và gửi kết quả vào nhóm
       (code tự nhận 3 định dạng nhãn BDD: `det_20`, `bdd100k_labels_images_*.json`, `labels/100k/{train,val}/*.json`).

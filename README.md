@@ -26,9 +26,9 @@ fine-tune trên *ảnh chọn ngẫu nhiên* không? Nên dùng 100% edge case h
 | [03b_member_finetune.ipynb](notebooks/03b_member_finetune.ipynb) | Mọi người (P1–P5) | GPU | Fine-tune & đánh giá thí nghiệm E0–E5 |
 | [04_figures_and_demo.ipynb](notebooks/04_figures_and_demo.ipynb) | P5 A Tuấn | CPU | Biểu đồ + demo |
 
-Dữ liệu gốc BDD100K: thư mục Drive `BDD100K` (link gửi qua nhóm chat, không để trong repo). Kết quả chung: thư mục Drive `K5_L23_G053_V1_shared`.
+Dữ liệu gốc BDD100K: thư mục Drive `BDD100K` (link gửi qua nhóm chat, không để trong repo). Kết quả chung: thư mục Drive [K5_L23_G053_V1_shared](https://drive.google.com/drive/folders/1-xaNP9FjkjPPGRXkCBAb42xu-cYbq3p8) (`/content/drive/MyDrive/K5_L23_G053_V1_shared`).
 
-> **Quy tắc GPU (`imgsz=960`):** L4 / A100 → `batch=16` (mặc định trong config); T4 (16 GB) → `batch=8`.
+> **Quy tắc GPU (`imgsz=960`):** Baseline trên A100 → `batch=16`; Fine-tune & Eval đồng nhất cho cả T4 và L4 → `batch=8`, `chunk=16`.
 
 ## Cấu trúc thư mục
 

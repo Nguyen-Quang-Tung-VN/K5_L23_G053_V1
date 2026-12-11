@@ -7,4 +7,4 @@
 > Cấu hình V1 áp dụng:
 > - **5 class ADAS:** `pedestrian`, `car`, `truck`, `bus`, `traffic sign` (`category_aliases: {person: pedestrian}`, `rare_classes: [bus, truck]`).
 > - **ADAS ROI box filter:** `min_box_size: 16` px (áp dụng đồng nhất cho cả train và val).
-> - **Chia 4 bộ phân tầng (`timeofday × weather`, `seed=42`):** `n_base: 15000`, `n_pool: 20000`, `n_dev: 2000`, `n_test: null` (toàn bộ BDD val).
+> - **Chia 4 bộ phân tầng (`timeofday × weather`, `seed=42`):** `n_base: 10000`, `n_pool: 20000`, `n_dev: 2000`, `n_test: null` (toàn bộ BDD val).

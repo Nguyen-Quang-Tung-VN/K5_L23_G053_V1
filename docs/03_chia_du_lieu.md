@@ -4,7 +4,7 @@
 
 | Bộ | Nguồn | Số ảnh | Vai trò |
 |---|---|---|---|
-| **D_base** | BDD train | 15.000 | Train baseline |
+| **D_base** | BDD train | 10.000 | Train baseline |
 | **D_pool** | BDD train (tách rời) | 20.000 | Mỏ đào hard example |
 | **D_dev** | BDD train (tách rời) | 2.000 | Early stopping, chọn siêu tham số |
 | **D_test** | BDD val chính thức | 10.000 (toàn bộ) | Chấm điểm cuối — **không bao giờ đào trên tập này** |
@@ -16,8 +16,8 @@ với BDD gốc. Code: `pipeline/prepare_data.py`. Kiểm tra: `data/work/meta/s
 `python -m pipeline.verify_data` (số lượng, ảnh hỏng, nhãn YOLO, trùng ảnh, lưới `meta/sample_boxes_check.jpg`).
 
 ## Vì sao những con số này
-- **D_base = 15k:** đủ để `yolo26m.pt` (`imgsz=960`) ra baseline tử tế nhưng **chưa bão hoà** → còn nhiều lỗi để đào.
-  Train 50 epoch trên L4/A100 (`batch=16`; T4 `batch=8`) → xong trong ngày 1–2.
+- **D_base = 10k:** đủ để `yolo26m.pt` (`imgsz=960`) ra baseline tử tế nhưng **chưa bão hoà** → còn nhiều lỗi để đào.
+  Train 50 epoch trên A100 (`batch=16`) → xong trong ngày 1–2.
 - **D_pool = 20k:** đào chỉ là inference → rẻ (vài phút). Pool ≈ **5× ngân sách K** thì "top khó nhất"
   mới thật sự sắc. Đủ lớn để có class hiếm (`bus`, `truck`). Còn 16k cho vòng 2.
 - **K = 4.000** (20% pool), **cố định** giữa mọi thí nghiệm để so công bằng.

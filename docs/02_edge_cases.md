@@ -14,7 +14,7 @@
 **Lát cắt chính `D_test_hard`:** hợp `night ∪ rain_snow ∪ has_rare` — cố định bằng **metadata** trước khi train (không lọc theo lỗi model để tránh thiên vị hồi quy về trung bình).
 
 ## 2. Kết quả Baseline V1 (điền sau M2)
-> Nguồn: `runs/baseline/eval/` (`yolo26m.pt`, `imgsz=960`, 50 epochs trên `D_base = 15.000`, `min_box_size = 16`, đánh giá trên `D_test`).
+> Nguồn: `runs/baseline/eval/` (`yolo26m.pt`, `imgsz=960`, 50 epochs trên `D_base = 10.000`, `min_box_size = 16`, đánh giá trên `D_test`).
 
 ### Tổng quan
 | mAP@50 (chính) | mAP@50:95 (phụ) | mAP@75 | APs | APm | APl | AR |

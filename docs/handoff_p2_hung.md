@@ -4,7 +4,7 @@
 > Notebook: `notebooks/02_train_baseline.ipynb`. Kết quả cần có: mốc **M2** (baseline đã eval + `edge_case_impact.csv`).
 
 ## 0. Chuẩn bị (5 phút, làm một lần)
-- [ ] Mở thư mục Drive **K5_L23_G053_V1_shared** (Tùng chia sẻ) → *Sắp xếp → Thêm lối tắt* vào **Drive của tôi** (để ở gốc).
+- [ ] Mở thư mục Drive **[K5_L23_G053_V1_shared](https://drive.google.com/drive/folders/1-xaNP9FjkjPPGRXkCBAb42xu-cYbq3p8)** (Tùng chia sẻ) → *Sắp xếp → Thêm lối tắt* vào **Drive của tôi** (để ở gốc: `/content/drive/MyDrive/K5_L23_G053_V1_shared`).
 - [ ] Kiểm tra trong `K5_L23_G053_V1_shared/data/` có **`work.zip`** (~4–5 GB), `data_selection_report.md`, `sample_boxes_check.jpg`.
       Chưa có → chưa phải M1, nhắn Tùng.
 - [ ] Mở Colab → *File → Open notebook → GitHub* → dán link repo → chọn `notebooks/02_train_baseline.ipynb`.
@@ -15,7 +15,7 @@
 |---|---|---|
 | A100 (40/80 GB) | 32 | mặc định trong `configs/project.yaml` |
 | L4 (24 GB) | 32 | |
-| T4 (16 GB) | **8** | notebook tự chọn 8 khi thấy chữ `T4` (`imgsz=960`) |
+| T4 (16 GB) | **8** | dự phòng nếu không có A100 (`imgsz=960`) |
 
 - Báo lỗi `CUDA out of memory` → giảm một nấc (32 → 16 → 8), chạy lại mục 4. Lệnh tương đương:
   `python -m pipeline.train_baseline --batch 8`
@@ -27,7 +27,7 @@
 |---|---|---|---|
 | 1 | **Setup** | Mount Drive, pull code, cài thư viện, kiểm tra GPU + ổ đĩa | In `Setup OK`, dòng `GPU :` đúng loại |
 | 2 | **Mục 1** | Giải nén `work.zip` → `/content/work` | Thấy `base dev pool test` |
-| 3 | **Mục 2** | Chọn batch theo GPU | `→ batch = 16` (L4/A100, hoặc `8` với T4 ở `imgsz=960`) |
+| 3 | **Mục 2** | Chọn batch theo GPU | `→ batch = 16` (A100, hoặc `8` nếu dùng T4 ở `imgsz=960`) |
 | 4 | **Mục 3** (tuỳ chọn, ~5 phút) | Chạy thử 1 epoch trên 10% dữ liệu, ghi vào `runs/baseline/sanity_1ep/` | Không lỗi, loss giảm, có mAP |
 | 5 | **Mục 4** | Train thật 50 epoch (`yolo26m.pt`, `imgsz=960`) | Log epoch chạy đều |
 | 6 | **Theo dõi** (sau 2–3 epoch) | Đọc `results.csv`, ước lượng thời gian còn lại | Nhắn giờ dự kiến xong vào nhóm chat |

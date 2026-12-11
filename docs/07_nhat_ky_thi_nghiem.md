@@ -1,12 +1,12 @@
 # 07 — Nhật ký thí nghiệm (V1 — 5-class ADAS, 960px)
 
 > Ghi mỗi lần chạy. Chỉ số chính: `mAP@50` (phụ: `mAP@50:95`), lấy từ `runs/results.csv` (slice `all` và `test_hard`).
-> Cấu hình V1: 5 class ADAS (`pedestrian`, `car`, `truck`, `bus`, `traffic sign`), `min_box_size=16`, `yolo26m.pt`, `imgsz=960` (L4/A100 `batch=16`, T4 `batch=8`).
+> Cấu hình V1: 5 class ADAS (`pedestrian`, `car`, `truck`, `bus`, `traffic sign`), `min_box_size=16`, `yolo26m.pt`, `imgsz=960` (baseline A100 `batch=16`; fine-tune/eval T4 & L4 đồng nhất `batch=8`, `chunk=16`).
 
 ## Bảng tổng
 | Ngày | Vòng | Exp | Init | Ảnh mới | Ảnh dễ | mAP50 | mAP | mAP50 test_hard | mAP50 night | AP50 bus | AP50 truck | GPU giờ | Người chạy | Ghi chú |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| | 0 | baseline | yolo26m.pt | 15000 | – | | | | | | | | Hưng | 50 epochs, `imgsz=960` |
+| | 0 | baseline | yolo26m.pt | 10000 | – | | | | | | | | Hưng | 50 epochs, `imgsz=960` |
 | | 1 | E0_continue | baseline | 0 | 4000 | | | | | | | | Học | đối chứng, không thể thắng; 30 epochs |
 | | 1 | E1_random | baseline | 4000 | 0 | | | | | | | | Hưng | 30 epochs, chọn ngẫu nhiên 4.000 ảnh |
 | | 1 | E2_hard100 | baseline | 4000 | 0 | | | | | | | | Thế Anh | 100% hard, 30 epochs |

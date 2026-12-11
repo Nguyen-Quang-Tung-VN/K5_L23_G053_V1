@@ -63,7 +63,7 @@
 
 | Bộ | Số ảnh | Vai trò |
 |---|---|---|
-| D_base | 15.000 | Train baseline (`yolo26m.pt`, `imgsz=960`, 50 epochs) |
+| D_base | 10.000 | Train baseline (`yolo26m.pt`, `imgsz=960`, 50 epochs, A100 `batch=16`) |
 | D_pool | 20.000 | Mỏ đào ảnh khó (= 5× ngân sách K = 4.000) |
 | D_dev | 2.000 | Early stopping |
 | D_test | 10.000 (lọc theo ROI) | BDD val chính thức — **không bao giờ đào trên tập này** |
@@ -146,7 +146,7 @@ Cùng tổng 4.000 ảnh, cùng epoch, cùng seed — chỉ khác **dữ liệu*
 ---
 
 ## Hình và nguồn số liệu
-| Hình | File (`K5_L23_G053_shared/figures/`) | Có từ |
+| Hình | File (`K5_L23_G053_V1_shared/figures/`) | Có từ |
 |---|---|---|
 | Edge case baseline | `01_edge_case_impact.png` | Ngày 2 |
 | mAP theo thí nghiệm | `02_map_by_experiment.png` | Ngày 4 |

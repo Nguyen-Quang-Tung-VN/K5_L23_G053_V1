@@ -2,7 +2,7 @@
 
 > Mỗi người tick `[x]` khi xong và ghi kết quả vào `docs/07_nhat_ky_thi_nghiem.md`.
 > "Xong khi" = tiêu chí nghiệm thu; chưa đạt thì chưa tick.
-> Repo: `Nguyen-Quang-Tung-VN/K5_L23_G053_V1` · Drive chung: `K5_L23_G053_V1_shared`.
+> Repo: `https://github.com/Nguyen-Quang-Tung-VN/K5_L23_G053_V1.git` · Drive chung: [K5_L23_G053_V1_shared](https://drive.google.com/drive/folders/1-xaNP9FjkjPPGRXkCBAb42xu-cYbq3p8) (`/content/drive/MyDrive/K5_L23_G053_V1_shared`).
 
 ## Vai trò
 | Mã | Tên | Vai | Sở hữu file | Thí nghiệm ngày 3 |
@@ -16,7 +16,7 @@
 ## Mốc của cả nhóm
 | Mốc | Hạn | Người chịu trách nhiệm | Xong khi |
 |---|---|---|---|
-| M1 Dữ liệu sẵn sàng | Ngày 1, 12:00 | P4 (Tùng) | `verify_data` in `VERIFY PASSED`, `work.zip` trên `K5_L23_G053_V1_shared`, `split_summary.csv` đúng số lượng (`15000/20000/2000/test`), `data_selection_report.md` (tổng trùng = 0), `sample_boxes_check.jpg` |
+| M1 Dữ liệu sẵn sàng | Ngày 1, 12:00 | P4 (Tùng) | `verify_data` in `VERIFY PASSED`, `work.zip` trên `K5_L23_G053_V1_shared`, `split_summary.csv` đúng số lượng (`10000/20000/2000/test`), `data_selection_report.md` (tổng trùng = 0), `sample_boxes_check.jpg` |
 | M2 Baseline + edge case | Ngày 2, 21:00 | P2 + P3 | `runs/baseline/eval/edge_case_impact.csv` có, top-3 edge case ghi vào `docs/02` |
 | M3 Vòng 1 xong | Ngày 4, 18:00 | P4 | 6 thí nghiệm (E0–E5) có trong `results.csv`, `round_1/winner.json` (`mAP50`), `round_1/significance/bootstrap_ci.md` |
 | M4 Vòng 2 xong | Ngày 5, 21:00 | P4 | `round_2/winner.json`, biểu đồ `05_rounds.png` |
@@ -28,8 +28,8 @@
 ### Ngày 1 — Dữ liệu + baseline bắt đầu
 - [ ] **Cả nhóm:** họp khởi động 9:00; mở notebook của vai mình, chạy ô Setup rồi `!python tests/smoke_test.py` (phải in `SMOKE TEST PASSED`).
 - [ ] **P4 (Tùng):** chạy `notebooks/01_prepare_and_verify_data.ipynb`: giải nén BDD, `prepare_data --link-mode copy --export-doc`, `verify_data` (PASSED), zip `work.zip` lên `K5_L23_G053_V1_shared/data/`, commit `docs/03b_chon_du_lieu_va_ly_do.md`, gửi checklist M1 cho Hưng. *Xong khi:* M1.
-- [ ] **P1 (Học):** cùng P4 đọc `data_selection_report.md`: số ảnh 4 bộ (`15000/20000/2000/test`), ROI filter `min_box_size=16` áp dụng đồng nhất train & val, tổng trùng = 0, nhãn đọc được là `det_20`. *Xong khi:* xác nhận trong nhóm chat.
-- [ ] **P2:** ngay khi có M1 → `notebooks/02_train_baseline.ipynb` theo `docs/handoff_p2_hung.md` (`yolo26m.pt`, `imgsz=960`, 50 epoch). Theo dõi, `--resume` nếu ngắt. *Xong khi:* training đang chạy ổn.
+- [ ] **P1 (Học):** cùng P4 đọc `data_selection_report.md`: số ảnh 4 bộ (`10000/20000/2000/test`), ROI filter `min_box_size=16` áp dụng đồng nhất train & val, tổng trùng = 0, nhãn đọc được là `det_20`. *Xong khi:* xác nhận trong nhóm chat.
+- [ ] **P2:** ngay khi có M1 → `notebooks/02_train_baseline.ipynb` theo `docs/handoff_p2_hung.md` (`yolo26m.pt`, `imgsz=960`, 50 epoch, A100 `batch=16`). Theo dõi, `--resume` nếu ngắt. *Xong khi:* training đang chạy ổn.
 - [ ] **P3:** đọc kỹ `matching.py`, `mine.py`; thử `review.py` trên kết quả smoke test. *Xong khi:* giải thích được công thức `hard_score` cho nhóm.
 - [ ] **P4 (Tùng):** sau M1 đọc kỹ `evaluate.py`, `run_round.py`; chuẩn bị bảng `docs/07`. *Xong khi:* chạy được `evaluate` trên dữ liệu giả.
 - [ ] **P5:** dựng khung demo (`demo/app.py --share`), khung slide (mở đầu, ứng dụng thực tế `docs/08`). *Xong khi:* link demo mở được.
@@ -41,9 +41,8 @@
 - [ ] **P1:** kiểm tra `selection_summary.csv` — đối chiếu `has_rare`, `mean_n_small`, `night` giữa E0–E5 và `D_pool`.
 - [ ] **P5:** `make_figures.py` → upload các PNG baseline lên `K5_L23_G053_V1_shared/figures/` và đưa vào slide.
 
-> ⚠️ **Trước Ngày 3 (`imgsz=960`):** mỗi người kiểm tra loại GPU của tài khoản Colab mình trước khi chạy `E0`–`E5`.
-> L4 / A100 giữ `batch=16`; T4 (16 GB) cần `batch=8` và `chunk=32`.
-> Notebook `03b_member_finetune.ipynb` tự chọn theo GPU (`BATCH = 8 if 'T4' in GPU else 16`). Báo `CUDA out of memory` → `--batch 4`.
+> ⚠️ **Trước Ngày 3 (`imgsz=960`):** Vòng 1 cố định đồng nhất `batch=8` và `chunk=16` trên cả T4 (16 GB) và L4 (22 GB) để mọi thí nghiệm `E0`–`E5` công bằng.
+> Notebook `03b_member_finetune.ipynb` đặt sẵn `BATCH = 8`, `CHUNK = 16`. Báo `CUDA out of memory` → `--batch 4`.
 
 ### Ngày 3 — Chạy 6 thí nghiệm song song (30 epochs, `imgsz=960`)
 - [ ] **P1:** bật `run_round.py --round 1 --steps train,eval --exp E0_continue` (chạy nền), trong lúc chờ review top-200 ảnh khó (`round_1/mining/review/`), điền cột `label_issue` trong `review_sheet.csv`, tính tỷ lệ nhãn nhiễu.

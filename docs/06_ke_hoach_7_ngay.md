@@ -25,10 +25,10 @@
 
 ## Mẹo Colab Pro
 - Code + `runs/` để trên **Drive chung** (bền, cả nhóm thấy). Dữ liệu để **local** `/content/work`
-  (Drive I/O chậm gấp nhiều lần). Đặt `WORK_DIR=/content/work`, `RUNS_DIR=/content/drive/.../runs`.
+  (Drive I/O chậm gấp nhiều lần). Đặt `WORK_DIR=/content/work`, `RUNS_DIR=/content/drive/MyDrive/K5_L23_G053_V1_shared/runs` (Drive nhóm: [K5_L23_G053_V1_shared](https://drive.google.com/drive/folders/1-xaNP9FjkjPPGRXkCBAb42xu-cYbq3p8)).
 - P4 chạy `prepare_data` với `link_mode: copy` một lần → zip `data/work` → để trên Drive.
   Người khác chỉ cần copy + giải nén vào `/content/work` (cùng đường dẫn → file `data.yaml` dùng chung được).
 - Colab ngắt kết nối: `python -m pipeline.train_baseline --resume` / `run_round.py ... --resume`.
-- Ưu tiên GPU A100/L4 (`batch=16`, `imgsz=960`). T4 → giảm `batch` xuống 8.
+- Baseline chạy A100 (`batch=16`, `imgsz=960`). Fine-tune Vòng 1 cố định đồng nhất `batch=8`, `chunk=16` trên cả T4 và L4.
 - Notebook theo vai: `notebooks/01_prepare_and_verify_data.ipynb` (P4) → `02_train_baseline.ipynb` (P2)
   → `03a_lead_mine_and_winner.ipynb` (P4) → `03b_member_finetune.ipynb` (mọi người) → `04_figures_and_demo.ipynb` (P5). Bàn giao M1: `docs/handoff_p2_hung.md`.

@@ -87,7 +87,7 @@ python run_round.py --round 1 --steps significance     # hoặc: python -m pipel
 - Khởi tạo từ `best.pt` của model trước. `optimizer: SGD` (đặt rõ, vì `auto` bỏ qua lr0).
 - `lr0 = 0.001` (~1/10), `lrf = 0.1`, 30 epoch, warmup 1, mosaic bật, `close_mosaic: 3`.
 - Ablation phụ (nếu dư thời gian): `freeze: 10` (freeze backbone).
-- `imgsz: 960`, `batch: 16` (L4/A100; T4 → `batch: 8`) cố định mọi thí nghiệm.
+- `imgsz: 960`, `batch: 8` (`eval.batch: 8`, `eval.chunk: 16`) cố định đồng nhất cho cả T4 và L4 để so sánh Vòng 1 công bằng.
 
 ## 6. Báo cáo cho mỗi thí nghiệm (`runs/results.csv`)
 mAP50 (chính), mAP (phụ), AP_s/m/l, AP từng class × lát cắt (all, test_hard, night, rain_snow, has_rare,
