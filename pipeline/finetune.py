@@ -37,11 +37,14 @@ def run(cfg: dict, rnd: int, exp: str, init_weights, resume: bool = False, **ove
 
     train_project.mkdir(parents=True, exist_ok=True)
     try:
-        if resume:
-            if local_dir is not None and (drive_train / "weights" / "last.pt").exists():
-                shutil.copytree(drive_train, local_train, dirs_exist_ok=True)
-            YOLO(str(local_train / "weights" / "last.pt")).train(resume=True)
+        last_pt = local_train / "weights" / "last.pt"
+        if resume and local_dir is not None and (drive_train / "weights" / "last.pt").exists():
+            shutil.copytree(drive_train, local_train, dirs_exist_ok=True)
+        if resume and last_pt.exists():
+            YOLO(str(last_pt)).train(resume=True)
         else:
+            if resume:
+                print(f"[finetune] {last_pt} not found; starting fresh from {init_weights}")
             args = dict(data=str(exp_dir / "data.yaml"), epochs=f["epochs"], imgsz=f["imgsz"], batch=f["batch"],
                         optimizer=f["optimizer"], lr0=f["lr0"], lrf=f["lrf"], warmup_epochs=f["warmup_epochs"],
                         close_mosaic=f["close_mosaic"], patience=f["patience"], workers=f["workers"],
