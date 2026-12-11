@@ -113,7 +113,7 @@ finetune:
   warmup_bias_lr: 0.0
   cos_lr: true
   mosaic: 0.4
-  close_mosaic: 5
+  close_mosaic: 8
   freeze: null         # 10 = freeze backbone (ablation)
   imgsz: 960
   batch: 8             # cố định batch=8 đồng nhất cho cả T4 & L4 để so sánh Vòng 1 công bằng
