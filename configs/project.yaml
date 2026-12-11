@@ -105,32 +105,32 @@ mining:
 # 4. Fine-tune + ma trận thí nghiệm
 # ---------------------------------------------------------------------
 finetune:
-  epochs: 30
+  epochs: 25
   optimizer: SGD       # đặt rõ: 'auto' của Ultralytics sẽ bỏ qua lr0
-  lr0: 0.001           # ~1/10 lr khi train từ đầu
+  lr0: 0.0008          # ~1/10 lr khi train từ đầu (điều chỉnh cho 2.000 ảnh)
   lrf: 0.1
   warmup_epochs: 1
   warmup_bias_lr: 0.0
   cos_lr: true
   mosaic: 0.4
-  close_mosaic: 8
+  close_mosaic: 6
   freeze: null         # 10 = freeze backbone (ablation)
   imgsz: 960
   batch: 8             # cố định batch=8 đồng nhất cho cả T4 & L4 để so sánh Vòng 1 công bằng
   patience: 10
   workers: 8
 
-budget_k: 4000         # số ảnh fine-tune, CỐ ĐỊNH giữa các thí nghiệm
+budget_k: 2000         # số ảnh fine-tune, CỐ ĐỊNH giữa các thí nghiệm
 easy_source: base      # base: replay D_base (không tốn nhãn mới) | pool_easy: ảnh điểm thấp nhất trong pool
 
 experiments:           # n_new = ảnh MỚI từ pool (tốn nhãn) ; n_easy = ảnh dễ trộn thêm
   # source: hard (cần nhãn pool) | uncertainty (không cần nhãn) | random | none (không thêm ảnh mới)
-  E0_continue: {source: none,  n_new: 0,    n_easy: 4000, control: true}  # đối chứng "chỉ train thêm trên D_base"
-  E1_random:  {source: random, n_new: 4000, n_easy: 0}     # đối chứng bắt buộc
-  E2_hard100: {source: hard,   n_new: 4000, n_easy: 0}     # phương pháp 1: 100% edge case
-  E3_mix70:   {source: hard,   n_new: 2800, n_easy: 1200}  # phương pháp 2: trộn 70:30
-  E4_mix50:   {source: hard,   n_new: 2000, n_easy: 2000}  # ablation tỷ lệ trộn 50:50
-  E5_uncertainty: {source: uncertainty, n_new: 2800, n_easy: 1200}  # như E3 nhưng chọn ảnh KHÔNG cần nhãn
+  E0_continue: {source: none,  n_new: 0,    n_easy: 2000, control: true}  # đối chứng "chỉ train thêm trên D_base"
+  E1_random:  {source: random, n_new: 2000, n_easy: 0}     # đối chứng bắt buộc
+  E2_hard100: {source: hard,   n_new: 2000, n_easy: 0}     # phương pháp 1: 100% edge case
+  E3_mix70:   {source: hard,   n_new: 1400, n_easy: 600}   # phương pháp 2: trộn 70:30
+  E4_mix50:   {source: hard,   n_new: 1000, n_easy: 1000}  # ablation tỷ lệ trộn 50:50
+  E5_uncertainty: {source: uncertainty, n_new: 1400, n_easy: 600}  # như E3 nhưng chọn ảnh KHÔNG cần nhãn
 # control: true = không bao giờ được chọn làm winner (vẫn hiện trong bảng so sánh)
 
 rounds:
