@@ -41,6 +41,35 @@ def composition(df: pd.DataFrame, cfg, label: str) -> list[dict]:
     return rows
 
 
+def select_stratified_hard(scores: pd.DataFrame, n_new: int, quotas: dict | None) -> list[str]:
+    """Deterministic quota-first top-K selection across key ADAS slices, then fill by hard_score."""
+    ranked = scores.sort_values("hard_score", ascending=False).reset_index(drop=True)
+    if not quotas or n_new <= 0:
+        return ranked["name"].head(n_new).tolist()
+    slice_masks = {
+        "has_rare": ranked["has_rare"].astype(bool) if "has_rare" in ranked else pd.Series(False, index=ranked.index),
+        "rain_snow": ranked["weather"].isin(["rainy", "snowy"]) if "weather" in ranked else pd.Series(False, index=ranked.index),
+        "night": (ranked["timeofday"] == "night") if "timeofday" in ranked else pd.Series(False, index=ranked.index),
+        "small_or_occluded": ((ranked["n_small"] >= 3) | (ranked["n_occluded"] >= 3))
+        if {"n_small", "n_occluded"} <= set(ranked.columns) else pd.Series(False, index=ranked.index),
+        "daytime": (ranked["timeofday"] == "daytime") if "timeofday" in ranked else pd.Series(False, index=ranked.index),
+    }
+    chosen = np.zeros(len(ranked), dtype=bool)
+    for key, frac in quotas.items():
+        if key not in slice_masks or len(chosen.nonzero()[0]) >= n_new:
+            continue
+        need = min(int(round(float(frac) * n_new)), n_new)
+        m = slice_masks[key].to_numpy()
+        have = int((chosen & m).sum())
+        if have < need:
+            avail = np.flatnonzero(m & ~chosen)[: min(need - have, n_new - int(chosen.sum()))]
+            chosen[avail] = True
+    rem = n_new - int(chosen.sum())
+    if rem > 0:
+        chosen[np.flatnonzero(~chosen)[:rem]] = True
+    return ranked.loc[chosen, "name"].tolist()
+
+
 def build(cfg: dict, rnd: int, exp: str, scores: pd.DataFrame | None = None) -> dict:
     paths = Paths(cfg)
     ecfg = cfg["experiments"][exp]
@@ -55,7 +84,7 @@ def build(cfg: dict, rnd: int, exp: str, scores: pd.DataFrame | None = None) -> 
     pool_images = pool_images[pool_images["name"].isin(set(scores["name"]))]  # already excludes used images
     n_new = min(int(ecfg["n_new"]), len(scores))
     if ecfg["source"] == "hard":
-        new = scores.sort_values("hard_score", ascending=False)["name"].head(n_new).tolist()
+        new = select_stratified_hard(scores, n_new, (cfg.get("mining") or {}).get("hard_quotas"))
     elif ecfg["source"] == "uncertainty":
         if "unc_score" not in scores.columns:
             raise SystemExit("hard_scores.csv has no unc_score — rerun the mine step with the current code.")

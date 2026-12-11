@@ -27,11 +27,25 @@ TAG_COLS = ["name", "timeofday", "weather", "scene", "n_boxes", "n_small", "n_oc
 
 
 def compute_hard_scores(images: pd.DataFrame, gt: pd.DataFrame, preds: pd.DataFrame, w_c: np.ndarray,
-                        mcfg: dict) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+                        mcfg: dict, small_area: float = 1024.0) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     gt_out, pr_out = analyze(gt, preds, mcfg["conf_thr"], mcfg["iou_match"], mcfg["iou_good"],
                              names=images["name"])
-    gt_out["w"] = w_c[gt_out["cls"].to_numpy()]
-    pr_out["w"] = w_c[pr_out["cls"].to_numpy()]
+    w_gt = w_c[gt_out["cls"].to_numpy()].copy()
+    small_boost = float(mcfg.get("small_fn_boost", 0.0))
+    occ_boost = float(mcfg.get("occluded_fn_boost", 0.0))
+    if small_boost and "area" in gt_out.columns:
+        w_gt *= 1.0 + small_boost * (gt_out["area"].to_numpy(float) < small_area)
+    if occ_boost and "occluded" in gt_out.columns:
+        w_gt *= 1.0 + occ_boost * gt_out["occluded"].to_numpy(bool)
+    gt_out["w"] = w_gt
+
+    w_pr = w_c[pr_out["cls"].to_numpy()].copy()
+    fp_noise_conf = float(mcfg.get("fp_noise_conf", 1.01))
+    fp_noise_scale = float(mcfg.get("fp_noise_scale", 1.0))
+    is_hi_fp = (pr_out["status"].to_numpy() == "fp_bg") & (pr_out["conf"].to_numpy(float) >= fp_noise_conf)
+    if fp_noise_scale < 1.0:
+        w_pr = np.where(is_hi_fp, w_pr * fp_noise_scale, w_pr)
+    pr_out["w"] = w_pr
 
     def agg(df, statuses, label):
         d = df[df["status"].isin(statuses)].groupby("name")["w"].agg(["size", "sum"])
@@ -42,12 +56,18 @@ def compute_hard_scores(images: pd.DataFrame, gt: pd.DataFrame, preds: pd.DataFr
     sc = images[[c for c in TAG_COLS if c in images.columns]].set_index("name")
     for p in parts:
         sc = sc.join(p, how="left")
-    sc = sc.fillna(0)
+    hi_fp_cnt = pr_out[is_hi_fp].groupby("name").size().rename("n_fp_hi")
+    sc = sc.join(hi_fp_cnt, how="left").fillna(0)
     for c in [c for c in sc.columns if c.startswith("n_") and c not in ("n_boxes", "n_small", "n_occluded")]:
         sc[c] = sc[c].astype(int)
 
     raw = (mcfg["fn_weight"] * sc["w_fn"] + mcfg["fp_weight"] * sc["w_fp"]
            + mcfg["cls_conf_weight"] * sc["w_clsconf"] + mcfg["loc_weight"] * sc["w_loose"])
+    frame_min = int(mcfg.get("fp_noise_frame_min", 0) or 0)
+    frame_scale = float(mcfg.get("fp_noise_frame_scale", 1.0))
+    if frame_min > 0 and frame_scale < 1.0:
+        noisy_frame = (sc["n_fp_hi"] >= frame_min) & (sc["n_fn"] == 0)
+        raw = np.where(noisy_frame, raw * frame_scale, raw)
     sc["raw_score"] = raw
     sc["hard_score"] = raw / np.sqrt(np.maximum(sc["n_boxes"], 1)) if mcfg["normalize"] == "sqrt_gt" else raw
     sc = sc.sort_values("hard_score", ascending=False).reset_index()
@@ -114,7 +134,7 @@ def run(cfg: dict, rnd: int, weights=None, exclude: set | None = None, preds: pd
 
     _, base_boxes = load_split(paths, "base")
     w_c = mining_class_weights(base_boxes, cfg)
-    scores, gt_out, pr_out = compute_hard_scores(images, gt, preds, w_c, mcfg)
+    scores, gt_out, pr_out = compute_hard_scores(images, gt, preds, w_c, mcfg, small_area=cfg["small_area"])
     scores["unc_score"] = uncertainty_scores(scores["name"], preds, w_c, mcfg).to_numpy()
 
     scores.to_csv(out / "hard_scores.csv", index=False)

@@ -88,6 +88,18 @@ mining:
   normalize: sqrt_gt     # none | sqrt_gt  (chống thiên vị ảnh đông vật thể)
   review_top_n: 200      # số ảnh top render ra để người kiểm tra nhãn nhiễu
   unc_conf_min: 0.10     # E5: điểm bất định KHÔNG cần nhãn, tính từ prediction có conf >= ngưỡng này
+  small_fn_boost: 0.5    # tăng trọng số cho GT nhỏ (< small_area) bị FN/loose (top-1 failure mode)
+  occluded_fn_boost: 0.3 # tăng trọng số cho GT bị che khuất (occluded=True) bị FN/loose (top-2 failure mode)
+  fp_noise_conf: 0.60    # fp_bg có conf >= ngưỡng này nghi là GT bị thiếu nhãn trong BDD100K
+  fp_noise_scale: 0.20   # giảm trọng số fp_bg conf cao để tránh đào nhầm nhãn nhiễu
+  fp_noise_frame_min: 4  # ảnh có >= N fp_bg conf cao và 0 FN -> nghi thiếu nhãn hàng loạt
+  fp_noise_frame_scale: 0.25
+  hard_quotas:           # tỷ lệ tối thiểu theo lát cắt khi chọn top-K hard (build_mix.py)
+    has_rare: 0.25
+    rain_snow: 0.12
+    night: 0.30
+    small_or_occluded: 0.35
+    daytime: 0.25
 
 # ---------------------------------------------------------------------
 # 4. Fine-tune + ma trận thí nghiệm
@@ -98,7 +110,10 @@ finetune:
   lr0: 0.001           # ~1/10 lr khi train từ đầu
   lrf: 0.1
   warmup_epochs: 1
-  close_mosaic: 3
+  warmup_bias_lr: 0.0
+  cos_lr: true
+  mosaic: 0.4
+  close_mosaic: 5
   freeze: null         # 10 = freeze backbone (ablation)
   imgsz: 960
   batch: 8             # cố định batch=8 đồng nhất cho cả T4 & L4 để so sánh Vòng 1 công bằng
