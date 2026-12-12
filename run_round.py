@@ -21,16 +21,16 @@ from pathlib import Path
 import pandas as pd
 
 from pipeline import build_mix, evaluate, finetune, mine, review, significance
-from pipeline.common import Paths, collect_results, load_config, read_list
+from pipeline.common import Paths, collect_results, find_winner_file, load_config, read_list
 
 ALL_STEPS = ["mine", "build", "review", "train", "eval", "winner", "significance"]
 
 
 def read_winner(paths: Paths, rnd: int) -> dict:
-    f = paths.round_dir(rnd) / "winner.json"
-    if not f.exists():
-        raise SystemExit(f"{f} not found — run `python run_round.py --round {rnd} --steps winner` first.")
-    return json.loads(f.read_text())
+    f = find_winner_file(paths, rnd)
+    if f is None:
+        raise SystemExit(f"{paths.round_dir(rnd) / 'winner.json'} not found — run `python run_round.py --round {rnd} --steps winner` first.")
+    return json.loads(f.read_text(encoding="utf-8"))
 
 
 def init_weights(paths: Paths, rnd: int) -> Path:
@@ -140,7 +140,12 @@ def main():
         mine.run(cfg, rnd, weights=w0, exclude=used_images(paths, rnd))
         _free_mem()
     if "build" in steps:
-        scores = pd.read_csv(paths.round_dir(rnd) / "mining" / "hard_scores.csv")
+        scores_f = paths.round_dir(rnd) / "mining" / "hard_scores.csv"
+        if not scores_f.exists():
+            local_sc = Path("/content/work/runs") / f"round_{rnd}" / "mining" / "hard_scores.csv"
+            if local_sc.exists():
+                scores_f = local_sc
+        scores = pd.read_csv(scores_f)
         for e in exps:
             build_mix.build(cfg, rnd, e, scores)
     if "review" in steps:

@@ -23,7 +23,7 @@ import zlib
 import numpy as np
 import pandas as pd
 
-from pipeline.common import (Paths, class_col, class_names, load_config, load_split, read_list,
+from pipeline.common import (Paths, class_col, class_names, find_winner_file, load_config, load_split, read_list,
                              write_data_yaml, write_list)
 
 
@@ -120,8 +120,8 @@ def build(cfg: dict, rnd: int, exp: str, scores: pd.DataFrame | None = None) -> 
     if rp and rnd > 1:
         prev_all: list[str] = []
         for r_prev in range(1, rnd):
-            wf = paths.round_dir(r_prev) / "winner.json"
-            if wf.exists():
+            wf = find_winner_file(paths, r_prev)
+            if wf is not None:
                 w_exp = json.loads(wf.read_text(encoding="utf-8"))["exp"]
                 prev_all.extend(read_list(paths.round_dir(r_prev) / w_exp / "new_images.txt"))
         prev_all = [x for x in dict.fromkeys(prev_all) if x not in set(new)]
@@ -145,6 +145,15 @@ def build(cfg: dict, rnd: int, exp: str, scores: pd.DataFrame | None = None) -> 
         write_list(out / "prev_hard_images.txt", prev_hard)
     write_list(out / "train.txt", [p.as_posix() for p in train_paths])
     write_data_yaml(out / "data.yaml", cfg, (out / "train.txt").as_posix(), paths.split_images_dir("dev").as_posix())
+    if out.as_posix().startswith("/content/drive/") and Path("/content/work").is_dir():
+        loc = Path("/content/work/runs") / f"round_{rnd}" / exp
+        loc.mkdir(parents=True, exist_ok=True)
+        write_list(loc / "new_images.txt", new)
+        write_list(loc / "easy_images.txt", easy)
+        if prev_hard:
+            write_list(loc / "prev_hard_images.txt", prev_hard)
+        write_list(loc / "train.txt", [p.as_posix() for p in train_paths])
+        write_data_yaml(loc / "data.yaml", cfg, (loc / "train.txt").as_posix(), paths.split_images_dir("dev").as_posix())
 
     sel = pool_images[pool_images["name"].isin(set(new))]
     rows = composition(pool_images, cfg, "pool") + composition(sel, cfg, f"{exp}_new")

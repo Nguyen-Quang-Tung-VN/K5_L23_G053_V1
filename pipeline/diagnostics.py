@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from pipeline.common import Paths, class_names, collect_results, is_active_exp_dir, load_config, load_preds, load_split
+from pipeline.common import Paths, class_names, collect_results, find_winner_file, is_active_exp_dir, load_config, load_preds, load_split
 from pipeline.evaluate import build_coco_gt, coco_eval_slices, size_bucket
 from pipeline.matching import analyze, iou_matrix
 
@@ -498,8 +498,8 @@ def compute_plasticity_stability_gate(paths: Paths, cfg: dict) -> pd.DataFrame:
 
     round_champs: dict[int, tuple[str, pd.DataFrame]] = {}
     for r_prev in sorted(int(x) for x in df["round"].unique() if int(x) >= 1):
-        wf = paths.round_dir(r_prev) / "winner.json"
-        if wf.exists():
+        wf = find_winner_file(paths, r_prev)
+        if wf is not None:
             w_exp = json.loads(wf.read_text(encoding="utf-8"))["exp"]
             c_sub = df[(df["round"] == r_prev) & (df["exp"] == w_exp)].set_index("slice")
             if not c_sub.empty:
@@ -698,8 +698,8 @@ def run(cfg: dict) -> Path:
         key_labels: list[str] = []
         if "baseline" in all_models:
             key_labels.append("baseline")
-        r1_w = paths.round_dir(1) / "winner.json"
-        if r1_w.exists():
+        r1_w = find_winner_file(paths, 1)
+        if r1_w is not None:
             w1 = json.loads(r1_w.read_text(encoding="utf-8"))
             lbl1 = f"R1_{w1['exp']}"
             if lbl1 in all_models and lbl1 not in key_labels:

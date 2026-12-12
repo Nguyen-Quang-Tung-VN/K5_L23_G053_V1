@@ -45,7 +45,8 @@ def run(cfg: dict, rnd: int, exp: str, init_weights, resume: bool = False, **ove
         else:
             if resume:
                 print(f"[finetune] {last_pt} not found; starting fresh from {init_weights}")
-            args = dict(data=str(exp_dir / "data.yaml"), epochs=f["epochs"], imgsz=f["imgsz"], batch=f["batch"],
+            data_yaml = (local_dir / "data.yaml") if (local_dir is not None and (local_dir / "data.yaml").exists()) else (exp_dir / "data.yaml")
+            args = dict(data=str(data_yaml), epochs=f["epochs"], imgsz=f["imgsz"], batch=f["batch"],
                         optimizer=f["optimizer"], lr0=f["lr0"], lrf=f["lrf"], warmup_epochs=f["warmup_epochs"],
                         close_mosaic=f["close_mosaic"], patience=f["patience"], workers=f["workers"],
                         seed=cfg["seed"], project=str(train_project), name="train", exist_ok=True)

@@ -20,6 +20,17 @@ def is_active_exp_dir(name: str) -> bool:
     return not name.endswith(ARCHIVE_SUFFIXES)
 
 
+def find_winner_file(paths: "Paths", rnd: int) -> Path | None:
+    """Locate round_r/winner.json on Drive or local /content/work fallback (guards against Drive FUSE cache drops)."""
+    p = paths.round_dir(rnd) / "winner.json"
+    if p.exists():
+        return p
+    local_p = Path("/content/work/runs") / f"round_{rnd}" / "winner.json"
+    if local_p.exists():
+        return local_p
+    return None
+
+
 # ----------------------------------------------------------------------------- config
 def load_config(path: str | os.PathLike = "configs/project.yaml") -> dict:
     if str(path) == "configs/project.yaml" and os.environ.get("PROJECT_CONFIG"):
