@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | | 0 | baseline | yolo26m.pt | 10000 | – | | | | | | | | Hưng | 50 epochs, `imgsz=960` |
 | | 1 | E0_continue | baseline | 0 | 4000 | | | | | | | | Học | đối chứng, không thể thắng; 30 epochs |
-| | 1 | E1_random | baseline | 4000 | 0 | | | | | | | | Hưng | 30 epochs, chọn ngẫu nhiên 4.000 ảnh |
+| 2026-12-12 | 1 | E1_random | baseline | 2000 | 0 | 72.17 | 48.76 | 72.39 | 66.92 | 57.68 | 62.35 | 1.18 | A Tuấn | Kaggle T4, 25 epochs, chọn ngẫu nhiên 2.000 ảnh, GPU giờ chỉ tính huấn luyện (`71fd3b5`) |
 | | 1 | E2_hard100 | baseline | 4000 | 0 | | | | | | | | Thế Anh | 100% hard, 30 epochs |
 | | 1 | E3_mix70 | baseline | 2800 | 1200 | | | | | | | | Tùng | 70:30 hard:easy, 30 epochs |
 | | 1 | E4_mix50 | baseline | 2000 | 2000 | | | | | | | | A Tuấn | 50:50 hard:easy, 30 epochs |
