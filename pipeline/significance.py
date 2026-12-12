@@ -134,6 +134,13 @@ def find_models(cfg, paths: Paths, rnd: int) -> dict[str, Path]:
             f = paths.round_dir(rnd - 1) / w["exp"] / "eval" / "preds_test.csv.gz"
             if f.exists():
                 models[f"R{rnd - 1}_{w['exp']}"] = f
+        for e in (cfg.get("rounds", {}).get(rnd) or {}).get("experiments") or []:
+            init_exp = (cfg.get("experiments", {}).get(e) or {}).get("init_exp")
+            if init_exp:
+                f = paths.runs / init_exp / "eval" / "preds_test.csv.gz"
+                key = f"R{rnd - 1}_{Path(init_exp).name}"
+                if f.exists() and key not in models:
+                    models[key] = f
     for f in sorted(paths.round_dir(rnd).glob("*/eval/preds_test.csv.gz")):
         models[f.parent.parent.name] = f
     return models

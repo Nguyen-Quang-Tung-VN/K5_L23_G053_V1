@@ -35,6 +35,15 @@ def init_weights(paths: Paths, rnd: int) -> Path:
     return paths.baseline_weights() if rnd == 1 else Path(read_winner(paths, rnd - 1)["weights"])
 
 
+def exp_init_weights(cfg: dict, paths: Paths, rnd: int, exp: str, override_init: str | None = None) -> Path:
+    if override_init:
+        return Path(override_init)
+    init_exp = (cfg["experiments"].get(exp) or {}).get("init_exp")
+    if init_exp:
+        return paths.runs / init_exp / "train" / "weights" / "best.pt"
+    return init_weights(paths, rnd)
+
+
 def used_images(paths: Paths, rnd: int) -> set[str]:
     """Pool images already consumed by the winning experiment of every earlier round."""
     used = set()
@@ -96,21 +105,41 @@ def main():
     exps = round_experiments(cfg, paths, rnd)
     if a.exp:
         exps = [e for e in exps if e in a.exp.split(",")] or a.exp.split(",")
-    w0 = Path(a.init) if a.init else init_weights(paths, rnd)
-    print(f"=== round {rnd} | init={w0} | experiments={exps} | steps={steps} | "
-          f"finetune.batch={cfg['finetune']['batch']} eval.chunk={cfg['eval'].get('chunk', 1000)}")
+    print(f"=== round {rnd} | experiments={exps} | steps={steps} | "
+          f"finetune.batch={cfg['finetune']['batch']} eval.chunk={cfg['eval'].get('chunk', 1000)} ===")
 
     if "mine" in steps:
-        mine.run(cfg, rnd, weights=w0, exclude=used_images(paths, rnd))
+        need_mine = [e for e in exps if cfg["experiments"][e]["source"] in ("hard", "uncertainty")]
+        has_custom = any(cfg["experiments"][e].get("mining_tag") or cfg["experiments"][e].get("init_exp")
+                         or cfg["experiments"][e].get("exclude_exp") for e in exps)
+        if has_custom:
+            seen: dict[tuple, str] = {}
+            for e in need_mine:
+                ec = cfg["experiments"][e]
+                key = (ec.get("init_exp"), ec.get("exclude_exp"), ec.get("mining_tag"))
+                if key in seen:
+                    continue
+                seen[key] = e
+                w_m = exp_init_weights(cfg, paths, rnd, e, a.init)
+                excl = (set(read_list(paths.runs / ec["exclude_exp"] / "new_images.txt"))
+                        if ec.get("exclude_exp") else used_images(paths, rnd))
+                m_dir = (paths.round_dir(rnd) / f"mining_{ec['mining_tag']}") if ec.get("mining_tag") else None
+                mine.run(cfg, rnd, weights=w_m, exclude=excl, out_dir=m_dir)
+        elif need_mine or not has_custom:
+            w0 = exp_init_weights(cfg, paths, rnd, exps[0], a.init)
+            mine.run(cfg, rnd, weights=w0, exclude=used_images(paths, rnd))
     if "build" in steps:
-        scores = pd.read_csv(paths.round_dir(rnd) / "mining" / "hard_scores.csv")
         for e in exps:
-            build_mix.build(cfg, rnd, e, scores)
+            build_mix.build(cfg, rnd, e)
     if "review" in steps:
-        review.render(cfg, rnd)
+        tags = list(dict.fromkeys(cfg["experiments"][e].get("mining_tag") for e in exps
+                                  if cfg["experiments"][e]["source"] in ("hard", "uncertainty")))
+        for tag in (tags or [None]):
+            review.render(cfg, rnd, mdir=(paths.round_dir(rnd) / f"mining_{tag}") if tag else None)
     if "train" in steps:
         for e in exps:
-            finetune.run(cfg, rnd, e, w0, resume=a.resume)
+            w_e = exp_init_weights(cfg, paths, rnd, e, a.init)
+            finetune.run(cfg, rnd, e, w_e, resume=a.resume)
     if "eval" in steps:
         for e in exps:
             evaluate.run(cfg, finetune.exp_weights(paths, rnd, e), rnd, e)

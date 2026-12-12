@@ -22,7 +22,7 @@ import zlib
 import numpy as np
 import pandas as pd
 
-from pipeline.common import Paths, class_col, class_names, load_config, load_split, write_data_yaml, write_list
+from pipeline.common import Paths, class_col, class_names, load_config, load_split, read_list, write_data_yaml, write_list
 
 
 def composition(df: pd.DataFrame, cfg, label: str) -> list[dict]:
@@ -75,12 +75,21 @@ def build(cfg: dict, rnd: int, exp: str, scores: pd.DataFrame | None = None) -> 
     ecfg = cfg["experiments"][exp]
     out = paths.round_dir(rnd) / exp
     out.mkdir(parents=True, exist_ok=True)
+    exclude = set(read_list(paths.runs / ecfg["exclude_exp"] / "new_images.txt")) if ecfg.get("exclude_exp") else set()
+    pool_images, _ = load_split(paths, "pool")
     if scores is None:
-        scores = pd.read_csv(paths.round_dir(rnd) / "mining" / "hard_scores.csv")
+        tag = ecfg.get("mining_tag")
+        if tag:
+            scores = pd.read_csv(paths.round_dir(rnd) / f"mining_{tag}" / "hard_scores.csv")
+        elif ecfg["source"] in ("random", "none") and ecfg.get("exclude_exp"):
+            scores = pool_images[["name"]].copy()
+        else:
+            scores = pd.read_csv(paths.round_dir(rnd) / "mining" / "hard_scores.csv")
+    if exclude:
+        scores = scores[~scores["name"].isin(exclude)].reset_index(drop=True)
     seed = cfg["seed"] + 1000 * rnd + zlib.crc32(exp.encode()) % 1000
     rng = np.random.default_rng(seed)
 
-    pool_images, _ = load_split(paths, "pool")
     pool_images = pool_images[pool_images["name"].isin(set(scores["name"]))]  # already excludes used images
     n_new = min(int(ecfg["n_new"]), len(scores))
     if ecfg["source"] == "hard":

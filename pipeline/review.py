@@ -8,6 +8,7 @@ Usage:  python -m pipeline.review --round 1 [--top 200]
 from __future__ import annotations
 
 import argparse
+from pathlib import Path
 
 import pandas as pd
 from PIL import Image, ImageDraw
@@ -30,9 +31,9 @@ def draw(img: Image.Image, gt: pd.DataFrame, pr: pd.DataFrame, names: list[str])
     return img
 
 
-def render(cfg: dict, rnd: int, top: int | None = None) -> pd.DataFrame:
+def render(cfg: dict, rnd: int, top: int | None = None, mdir: Path | None = None) -> pd.DataFrame:
     paths = Paths(cfg)
-    mdir = paths.round_dir(rnd) / "mining"
+    mdir = mdir if mdir is not None else (paths.round_dir(rnd) / "mining")
     top = top or cfg["mining"]["review_top_n"]
     scores = pd.read_csv(mdir / "hard_scores.csv").head(top)
     gt = pd.read_csv(mdir / "gt_errors.csv.gz")

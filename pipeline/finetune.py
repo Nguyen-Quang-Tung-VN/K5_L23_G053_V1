@@ -39,7 +39,7 @@ def run(cfg: dict, rnd: int, exp: str, init_weights, resume: bool = False, **ove
     try:
         last_pt = local_train / "weights" / "last.pt"
         if resume and local_dir is not None and (drive_train / "weights" / "last.pt").exists():
-            shutil.copytree(drive_train, local_train, dirs_exist_ok=True)
+            shutil.copytree(drive_train, local_train, dirs_exist_ok=True, copy_function=shutil.copyfile)
         if resume and last_pt.exists():
             YOLO(str(last_pt)).train(resume=True)
         else:
@@ -56,7 +56,8 @@ def run(cfg: dict, rnd: int, exp: str, init_weights, resume: bool = False, **ove
             YOLO(str(init_weights)).train(**args)
     finally:
         if local_dir is not None and local_train.exists():
-            shutil.copytree(local_train, drive_train, dirs_exist_ok=True)
+            drive_train.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(local_train, drive_train, dirs_exist_ok=True, copy_function=shutil.copyfile)
             print(f"[finetune] synced {local_train} -> {drive_train}")
 
     w = exp_weights(paths, rnd, exp)

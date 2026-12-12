@@ -183,6 +183,32 @@ def main():
     figs = sorted(p.name for p in fig_dir.glob("*.png"))
     assert len(figs) == 6, figs
 
+    # Round 2 multi-trajectory setup (scen1_* + scen2_*): per-exp init, exclude_exp, mining_tag
+    from pipeline.common import read_list
+    r2_cfg = load_config()
+    r2_cfg["experiments"].update({
+        "scen1_E2_hard100": {"source": "hard", "n_new": 40, "n_easy": 0, "init_exp": "round_1/E2_hard100", "exclude_exp": "round_1/E2_hard100", "mining_tag": "from_E2"},
+        "scen1_E3_mix70":   {"source": "hard", "n_new": 28, "n_easy": 12, "init_exp": "round_1/E2_hard100", "exclude_exp": "round_1/E2_hard100", "mining_tag": "from_E2"},
+        "scen1_E1_random":  {"source": "random", "n_new": 40, "n_easy": 0, "init_exp": "round_1/E2_hard100", "exclude_exp": "round_1/E2_hard100", "mining_tag": "from_E2"},
+        "scen2_E3_mix70":   {"source": "hard", "n_new": 28, "n_easy": 12, "init_exp": "round_1/E3_mix70", "exclude_exp": "round_1/E3_mix70", "mining_tag": "from_E3"},
+        "scen2_E1_random":  {"source": "random", "n_new": 40, "n_easy": 0, "init_exp": "round_1/E1_random", "exclude_exp": "round_1/E1_random"},
+    })
+    for tag, r1_exp, seed_i in (("from_E2", "E2_hard100", 21), ("from_E3", "E3_mix70", 22)):
+        excl = set(read_list(paths.round_dir(1) / r1_exp / "new_images.txt"))
+        p_sub = pool_img[~pool_img["name"].isin(excl)]
+        mine.run(r2_cfg, 2, preds=fake_preds(p_sub, pool_box, r2_cfg, 0.2, seed_i), exclude=excl,
+                 out_dir=paths.round_dir(2) / f"mining_{tag}")
+        review.render(r2_cfg, 2, mdir=paths.round_dir(2) / f"mining_{tag}")
+    for r2_exp, r1_exp in [("scen1_E2_hard100", "E2_hard100"), ("scen1_E3_mix70", "E2_hard100"),
+                           ("scen1_E1_random", "E2_hard100"), ("scen2_E3_mix70", "E3_mix70"),
+                           ("scen2_E1_random", "E1_random")]:
+        build_mix.build(r2_cfg, 2, r2_exp)
+        assert run_round.exp_init_weights(r2_cfg, paths, 2, r2_exp) == paths.runs / "round_1" / r1_exp / "train" / "weights" / "best.pt"
+        r1_new = set(read_list(paths.round_dir(1) / r1_exp / "new_images.txt"))
+        r2_new = set(read_list(paths.round_dir(2) / r2_exp / "new_images.txt"))
+        assert not (r1_new & r2_new), f"{r2_exp} overlaps round_1/{r1_exp}"
+        assert len(read_list(paths.round_dir(2) / r2_exp / "train.txt")) == 40
+
     print(f"\nSMOKE TEST PASSED  ({tmp})")
     print(f"night share: pool={scores['timeofday'].eq('night').mean():.2f}  top-40={top['timeofday'].eq('night').mean():.2f}")
     if not a.keep:

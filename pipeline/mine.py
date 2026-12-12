@@ -107,10 +107,10 @@ def summarize(gt_out, pr_out, w_c, cfg) -> dict:
 
 
 def run(cfg: dict, rnd: int, weights=None, exclude: set | None = None, preds: pd.DataFrame | None = None,
-        repredict: bool = False) -> pd.DataFrame:
+        repredict: bool = False, out_dir: Path | None = None) -> pd.DataFrame:
     paths = Paths(cfg)
     mcfg, ecfg = cfg["mining"], cfg["eval"]
-    out = paths.round_dir(rnd) / "mining"
+    out = out_dir if out_dir is not None else (paths.round_dir(rnd) / "mining")
     out.mkdir(parents=True, exist_ok=True)
 
     images, gt = load_split(paths, "pool")
