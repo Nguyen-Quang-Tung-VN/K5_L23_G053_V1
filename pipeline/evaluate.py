@@ -19,6 +19,7 @@ import contextlib
 import copy
 import io
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -152,52 +153,74 @@ def edge_case_impact(metrics: dict, rec: pd.DataFrame, images_n: int, cfg) -> pd
     return pd.DataFrame(rows).sort_values("impact", ascending=False).reset_index(drop=True)
 
 
+def _local_eval_dir(drive_dir: Path, rnd: int, exp: str) -> Path | None:
+    """Write eval artifacts locally in /content/work when target is on Google Drive to avoid FUSE OSError."""
+    work = Path("/content/work")
+    if drive_dir.as_posix().startswith("/content/drive/") and work.is_dir():
+        sub = "baseline" if rnd == 0 else f"round_{rnd}/{exp}"
+        return work / "runs" / sub / "eval"
+    return None
+
+
 # ----------------------------------------------------------------------------- main
 def run(cfg: dict, weights, rnd: int, exp: str, preds: pd.DataFrame | None = None, out_dir: Path | None = None,
         repredict: bool = False) -> dict:
     paths = Paths(cfg)
     ecfg, mcfg = cfg["eval"], cfg["mining"]
     names = class_names(cfg)
-    if out_dir is None:
-        out_dir = (paths.runs / "baseline" / "eval") if rnd == 0 else (paths.round_dir(rnd) / exp / "eval")
-    out_dir.mkdir(parents=True, exist_ok=True)
+    drive_dir = out_dir if out_dir is not None else (
+        (paths.runs / "baseline" / "eval") if rnd == 0 else (paths.round_dir(rnd) / exp / "eval")
+    )
+    local_dir = _local_eval_dir(drive_dir, rnd, exp)
+    work_dir = local_dir if local_dir is not None else drive_dir
+    work_dir.mkdir(parents=True, exist_ok=True)
 
     images, boxes = load_split(paths, "test")
-    pred_file = out_dir / "preds_test.csv.gz"
-    if preds is None:
-        if pred_file.exists() and not repredict:
-            preds = load_preds(pred_file)
+    pred_file = work_dir / "preds_test.csv.gz"
+    drive_pred = drive_dir / "preds_test.csv.gz"
+    try:
+        if preds is None:
+            if pred_file.exists() and not repredict:
+                preds = load_preds(pred_file)
+            elif local_dir is not None and drive_pred.exists() and not repredict:
+                shutil.copyfile(drive_pred, pred_file)
+                preds = load_preds(pred_file)
+            else:
+                preds = predict_images(weights, [paths.image_path("test", n) for n in images["name"]],
+                                       imgsz=ecfg["imgsz"], conf=ecfg["conf"], max_det=ecfg["max_det"],
+                                       batch=ecfg["batch"], chunk=ecfg.get("chunk", 1000))
+                save_preds(preds, pred_file)
         else:
-            preds = predict_images(weights, [paths.image_path("test", n) for n in images["name"]],
-                                   imgsz=ecfg["imgsz"], conf=ecfg["conf"], max_det=ecfg["max_det"],
-                                   batch=ecfg["batch"], chunk=ecfg.get("chunk", 1000))
-            save_preds(preds, pred_file)
-    else:
-        save_preds(preds, pred_file)  # keep a copy: pipeline.significance needs every model's test predictions
+            save_preds(preds, pred_file)  # keep a copy: pipeline.significance needs every model's test predictions
 
-    coco_gt, name2id = build_coco_gt(images, boxes, cfg)
-    masks = all_slices(images, cfg)
-    slice_ids = {s: [name2id[n] for n in images.loc[m, "name"]] for s, m in masks.items()}
-    metrics = coco_eval_slices(coco_gt, name2id, preds, slice_ids, len(names), ecfg["max_det"])
+        coco_gt, name2id = build_coco_gt(images, boxes, cfg)
+        masks = all_slices(images, cfg)
+        slice_ids = {s: [name2id[n] for n in images.loc[m, "name"]] for s, m in masks.items()}
+        metrics = coco_eval_slices(coco_gt, name2id, preds, slice_ids, len(names), ecfg["max_det"])
 
-    rows = []
-    for s, m in metrics.items():
-        row = {"round": rnd, "exp": exp, "slice": s, "n_images": m["n_images"], **{k: m[k] for k in METRIC_KEYS}}
-        row.update({f"ap_{n.replace(' ', '_')}": v for n, v in zip(names, m["per_class"])})
-        row.update({f"ap50_{n.replace(' ', '_')}": v for n, v in zip(names, m["per_class_50"])})
-        row["weights"] = str(weights)
-        rows.append(row)
-    pd.DataFrame(rows).to_csv(out_dir / "metrics_rows.csv", index=False)
-    (out_dir / "metrics.json").write_text(json.dumps(metrics, indent=2))
+        rows = []
+        for s, m in metrics.items():
+            row = {"round": rnd, "exp": exp, "slice": s, "n_images": m["n_images"], **{k: m[k] for k in METRIC_KEYS}}
+            row.update({f"ap_{n.replace(' ', '_')}": v for n, v in zip(names, m["per_class"])})
+            row.update({f"ap50_{n.replace(' ', '_')}": v for n, v in zip(names, m["per_class_50"])})
+            row["weights"] = str(weights)
+            rows.append(row)
+        pd.DataFrame(rows).to_csv(work_dir / "metrics_rows.csv", index=False)
+        (work_dir / "metrics.json").write_text(json.dumps(metrics, indent=2))
 
-    gt_out, pr_out = analyze(boxes, preds, mcfg["conf_thr"], mcfg["iou_match"], mcfg["iou_good"])
-    breakdown = {"gt": gt_out["status"].value_counts().to_dict(), "pred": pr_out["status"].value_counts().to_dict(),
-                 "conf_thr": mcfg["conf_thr"]}
-    (out_dir / "error_breakdown.json").write_text(json.dumps(breakdown, indent=2))
-    rec = recall_breakdown(gt_out, images, cfg)
-    rec.to_csv(out_dir / "recall_breakdown.csv", index=False)
-    impact = edge_case_impact(metrics, rec, len(images), cfg)
-    impact.to_csv(out_dir / "edge_case_impact.csv", index=False)
+        gt_out, pr_out = analyze(boxes, preds, mcfg["conf_thr"], mcfg["iou_match"], mcfg["iou_good"])
+        breakdown = {"gt": gt_out["status"].value_counts().to_dict(), "pred": pr_out["status"].value_counts().to_dict(),
+                     "conf_thr": mcfg["conf_thr"]}
+        (work_dir / "error_breakdown.json").write_text(json.dumps(breakdown, indent=2))
+        rec = recall_breakdown(gt_out, images, cfg)
+        rec.to_csv(work_dir / "recall_breakdown.csv", index=False)
+        impact = edge_case_impact(metrics, rec, len(images), cfg)
+        impact.to_csv(work_dir / "edge_case_impact.csv", index=False)
+    finally:
+        if local_dir is not None and local_dir.exists():
+            drive_dir.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(local_dir, drive_dir, dirs_exist_ok=True, copy_function=shutil.copyfile)
+            print(f"[eval] synced {local_dir} -> {drive_dir}")
 
     collect_results(paths)
     a, h = metrics["all"], metrics.get("test_hard", {})

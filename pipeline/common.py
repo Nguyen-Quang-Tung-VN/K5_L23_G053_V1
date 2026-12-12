@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import random
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -213,12 +214,22 @@ def mining_class_weights(boxes: pd.DataFrame, cfg) -> np.ndarray:
 
 # ----------------------------------------------------------------------------- results
 def collect_results(paths: Paths) -> pd.DataFrame:
-    """Merge every runs/**/eval/metrics_rows.csv into runs/results.csv (safe for parallel runs)."""
-    files = sorted(paths.runs.rglob("eval/metrics_rows.csv"))
+    """Merge every runs/**/eval/metrics_rows.csv into runs/results.csv (safe for parallel runs and Drive FUSE)."""
+    patterns = ["baseline/eval/metrics_rows.csv", "round_*/*/eval/metrics_rows.csv"]
+    files = sorted({p for pat in patterns for p in paths.runs.glob(pat) if p.is_file()})
+    if not files:
+        files = sorted(paths.runs.rglob("eval/metrics_rows.csv"))
     if not files:
         return pd.DataFrame()
     df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
     df = df.sort_values(["round", "exp", "slice"]).reset_index(drop=True)
     paths.results_csv.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(paths.results_csv, index=False)
+    work = Path("/content/work")
+    if paths.results_csv.as_posix().startswith("/content/drive/") and work.is_dir():
+        tmp_csv = work / "runs" / "results.csv"
+        tmp_csv.parent.mkdir(parents=True, exist_ok=True)
+        df.to_csv(tmp_csv, index=False)
+        shutil.copyfile(tmp_csv, paths.results_csv)
+    else:
+        df.to_csv(paths.results_csv, index=False)
     return df
