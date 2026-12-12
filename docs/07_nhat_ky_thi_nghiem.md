@@ -10,7 +10,7 @@
 | | 1 | E0_continue | baseline | 0 | 4000 | | | | | | | | Học | đối chứng, không thể thắng; 30 epochs |
 | 2026-12-12 | 1 | E1_random | baseline | 2000 | 0 | 72.17 | 48.76 | 72.39 | 66.92 | 57.68 | 62.35 | 1.18 | A Tuấn | Kaggle T4, 25 epochs, chọn ngẫu nhiên 2.000 ảnh, GPU giờ chỉ tính huấn luyện (`71fd3b5`) |
 | | 1 | E2_hard100 | baseline | 4000 | 0 | | | | | | | | Thế Anh | 100% hard, 30 epochs |
-| | 1 | E3_mix70 | baseline | 2800 | 1200 | | | | | | | | Tùng | 70:30 hard:easy, 30 epochs |
+| 2026-12-12 | 1 | E3_mix70 | baseline | 1400 | 600 | 72.64 | 48.97 | 73.06 | 67.16 | 60.10 | 61.46 | 1.33 | Hưng | Colab T4, 25 epochs, batch=8, imgsz=960 (`71fd3b5`) |
 | | 1 | E4_mix50 | baseline | 2000 | 2000 | | | | | | | | A Tuấn | 50:50 hard:easy, 30 epochs |
 | | 1 | E5_uncertainty | baseline | 2800 | 1200 | | | | | | | | Tùng | label-free uncertainty, 30 epochs |
 | | 2 | (winner) | round_1 winner | | | | | | | | | | | |
