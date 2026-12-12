@@ -16,6 +16,8 @@ PRED_COLS = ["name", "cls", "conf", "x1", "y1", "x2", "y2"]
 
 # ----------------------------------------------------------------------------- config
 def load_config(path: str | os.PathLike = "configs/project.yaml") -> dict:
+    if str(path) == "configs/project.yaml" and os.environ.get("PROJECT_CONFIG"):
+        path = os.environ["PROJECT_CONFIG"]
     p = Path(path)
     if not p.is_absolute():
         p = ROOT / p
@@ -165,7 +167,7 @@ def slice_mask(images: pd.DataFrame, spec: dict) -> pd.Series:
 
 
 def all_slices(images: pd.DataFrame, cfg) -> dict[str, pd.Series]:
-    """'all' + every configured slice + 'test_hard' (union defined by metadata)."""
+    """'all' + every configured slice + 'test_hard' (union) + 'test_normal' (complement)."""
     out = {"all": pd.Series(True, index=images.index)}
     for name, spec in (cfg.get("slices") or {}).items():
         out[name] = slice_mask(images, spec)
@@ -173,6 +175,7 @@ def all_slices(images: pd.DataFrame, cfg) -> dict[str, pd.Series]:
     for name in cfg.get("test_hard_union") or []:
         union |= out[name]
     out["test_hard"] = union
+    out["test_normal"] = ~union
     return out
 
 
@@ -222,6 +225,7 @@ def collect_results(paths: Paths) -> pd.DataFrame:
     if not files:
         return pd.DataFrame()
     df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    df = df.drop_duplicates(subset=["round", "exp", "slice"], keep="last")
     df = df.sort_values(["round", "exp", "slice"]).reset_index(drop=True)
     paths.results_csv.parent.mkdir(parents=True, exist_ok=True)
     work = Path("/content/work")

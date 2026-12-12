@@ -17,12 +17,14 @@ Usage:  python -m pipeline.build_mix --round 1 --exp E3_mix70
 from __future__ import annotations
 
 import argparse
+import json
 import zlib
 
 import numpy as np
 import pandas as pd
 
-from pipeline.common import Paths, class_col, class_names, load_config, load_split, write_data_yaml, write_list
+from pipeline.common import (Paths, class_col, class_names, load_config, load_split, read_list,
+                             write_data_yaml, write_list)
 
 
 def composition(df: pd.DataFrame, cfg, label: str) -> list[dict]:
@@ -83,8 +85,9 @@ def build(cfg: dict, rnd: int, exp: str, scores: pd.DataFrame | None = None) -> 
     pool_images, _ = load_split(paths, "pool")
     pool_images = pool_images[pool_images["name"].isin(set(scores["name"]))]  # already excludes used images
     n_new = min(int(ecfg["n_new"]), len(scores))
+    quotas = ecfg.get("hard_quotas") or ecfg.get("stratified_quotas") or (cfg.get("mining") or {}).get("hard_quotas")
     if ecfg["source"] == "hard":
-        new = select_stratified_hard(scores, n_new, (cfg.get("mining") or {}).get("hard_quotas"))
+        new = select_stratified_hard(scores, n_new, quotas)
     elif ecfg["source"] == "uncertainty":
         if "unc_score" not in scores.columns:
             raise SystemExit("hard_scores.csv has no unc_score — rerun the mine step with the current code.")
@@ -112,16 +115,41 @@ def build(cfg: dict, rnd: int, exp: str, scores: pd.DataFrame | None = None) -> 
         else:
             raise ValueError(f"unknown easy_source {easy_source}")
 
-    train_paths = [paths.image_path("pool", n) for n in new] + [paths.image_path(easy_split, n) for n in easy]
+    prev_hard: list[str] = []
+    rp = ecfg.get("replay_prev_rounds")
+    if rp and rnd > 1:
+        prev_all: list[str] = []
+        for r_prev in range(1, rnd):
+            wf = paths.round_dir(r_prev) / "winner.json"
+            if wf.exists():
+                w_exp = json.loads(wf.read_text(encoding="utf-8"))["exp"]
+                prev_all.extend(read_list(paths.round_dir(r_prev) / w_exp / "new_images.txt"))
+        prev_all = [x for x in dict.fromkeys(prev_all) if x not in set(new)]
+        if isinstance(rp, bool):
+            prev_hard = prev_all
+        elif isinstance(rp, float) and 0.0 < rp <= 1.0:
+            k_prev = min(len(prev_all), max(1, int(round(len(prev_all) * rp))))
+            prev_hard = rng.choice(prev_all, size=k_prev, replace=False).tolist() if k_prev < len(prev_all) else prev_all
+        else:
+            k_prev = min(len(prev_all), int(rp))
+            prev_hard = rng.choice(prev_all, size=k_prev, replace=False).tolist() if k_prev < len(prev_all) else prev_all
+
+    train_paths = (
+        [paths.image_path("pool", n) for n in new]
+        + [paths.image_path("pool", n) for n in prev_hard]
+        + [paths.image_path(easy_split, n) for n in easy]
+    )
     write_list(out / "new_images.txt", new)
     write_list(out / "easy_images.txt", easy)
+    if prev_hard:
+        write_list(out / "prev_hard_images.txt", prev_hard)
     write_list(out / "train.txt", [p.as_posix() for p in train_paths])
     write_data_yaml(out / "data.yaml", cfg, (out / "train.txt").as_posix(), paths.split_images_dir("dev").as_posix())
 
     sel = pool_images[pool_images["name"].isin(set(new))]
     rows = composition(pool_images, cfg, "pool") + composition(sel, cfg, f"{exp}_new")
     pd.DataFrame(rows).assign(round=rnd, exp=exp).to_csv(out / "selection_summary.csv", index=False)
-    info = {"exp": exp, "round": rnd, "n_new": len(new), "n_easy": len(easy), "easy_source": easy_source}
+    info = {"exp": exp, "round": rnd, "n_new": len(new), "n_prev_hard": len(prev_hard), "n_easy": len(easy), "easy_source": easy_source}
     print(f"[build] {info}")
     return info
 

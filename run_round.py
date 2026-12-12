@@ -13,7 +13,9 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import gc
 import json
+import shutil
 from pathlib import Path
 
 import pandas as pd
@@ -32,7 +34,14 @@ def read_winner(paths: Paths, rnd: int) -> dict:
 
 
 def init_weights(paths: Paths, rnd: int) -> Path:
-    return paths.baseline_weights() if rnd == 1 else Path(read_winner(paths, rnd - 1)["weights"])
+    if rnd == 1:
+        return paths.baseline_weights()
+    w = read_winner(paths, rnd - 1)
+    p = Path(w["weights"])
+    if p.exists():
+        return p
+    fallback = finetune.exp_weights(paths, rnd - 1, w["exp"])
+    return fallback if fallback.exists() else p
 
 
 def used_images(paths: Paths, rnd: int) -> set[str]:
@@ -60,11 +69,21 @@ def pick_winner(cfg, paths: Paths, rnd: int) -> dict:
     if cand.empty:
         raise SystemExit(f"No eval results for round {rnd}.")
     best = cand.iloc[0]
-    view = df[(df["round"].isin([0, rnd])) & (df["slice"].isin(["all", "test_hard"]))]
+    view_slices = [s for s in ["all", "test_hard", "test_normal"] if s in set(df["slice"])]
+    view = df[(df["round"].isin([0, rnd])) & (df["slice"].isin(view_slices))]
     print(view.pivot_table(index="exp", columns="slice", values=["mAP50", "mAP"]).round(4))
     w = {"round": rnd, "exp": best["exp"], "weights": best["weights"], "metric": metric, "slice": sl,
          "value": float(best[metric])}
-    (paths.round_dir(rnd) / "winner.json").write_text(json.dumps(w, indent=2))
+    out_f = paths.round_dir(rnd) / "winner.json"
+    out_f.parent.mkdir(parents=True, exist_ok=True)
+    work = Path("/content/work")
+    if out_f.as_posix().startswith("/content/drive/") and work.is_dir():
+        tmp_f = work / "runs" / f"round_{rnd}" / "winner.json"
+        tmp_f.parent.mkdir(parents=True, exist_ok=True)
+        tmp_f.write_text(json.dumps(w, indent=2), encoding="utf-8")
+        shutil.copyfile(tmp_f, out_f)
+    else:
+        out_f.write_text(json.dumps(w, indent=2), encoding="utf-8")
     print(f"[winner] round {rnd}: {w}")
     return w
 
@@ -80,6 +99,7 @@ def main():
     ap.add_argument("--batch", type=int, help="override finetune.batch (T4 / CUDA OOM -> 16); ignored by --resume")
     ap.add_argument("--chunk", type=int, help="override eval.chunk = images per predict call in mine/eval "
                                               "(T4 / low RAM -> 200)")
+    ap.add_argument("--workers", type=int, help="override finetune.workers (Windows low pagefile -> 0)")
     a = ap.parse_args()
 
     cfg = load_config(a.config)
@@ -87,8 +107,14 @@ def main():
         cfg["finetune"]["batch"] = a.batch
     if a.chunk:
         cfg["eval"]["chunk"] = a.chunk
+    if a.workers is not None:
+        cfg["finetune"]["workers"] = a.workers
     paths = Paths(cfg)
     rnd = a.round
+    rcfg = (cfg.get("rounds") or {}).get(rnd) or {}
+    for k in ("lr0", "epochs", "patience", "batch", "imgsz", "close_mosaic", "mosaic"):
+        if rcfg.get(k) is not None and not (k == "batch" and a.batch):
+            cfg["finetune"][k] = rcfg[k]
     steps = [s.strip() for s in a.steps.split(",")]
     unknown = set(steps) - set(ALL_STEPS)
     if unknown:
@@ -98,10 +124,21 @@ def main():
         exps = [e for e in exps if e in a.exp.split(",")] or a.exp.split(",")
     w0 = Path(a.init) if a.init else init_weights(paths, rnd)
     print(f"=== round {rnd} | init={w0} | experiments={exps} | steps={steps} | "
+          f"imgsz={cfg['finetune']['imgsz']} lr0={cfg['finetune']['lr0']} epochs={cfg['finetune']['epochs']} | "
           f"finetune.batch={cfg['finetune']['batch']} eval.chunk={cfg['eval'].get('chunk', 1000)}")
+
+    def _free_mem():
+        gc.collect()
+        try:
+            import torch
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        except Exception:
+            pass
 
     if "mine" in steps:
         mine.run(cfg, rnd, weights=w0, exclude=used_images(paths, rnd))
+        _free_mem()
     if "build" in steps:
         scores = pd.read_csv(paths.round_dir(rnd) / "mining" / "hard_scores.csv")
         for e in exps:
@@ -111,9 +148,11 @@ def main():
     if "train" in steps:
         for e in exps:
             finetune.run(cfg, rnd, e, w0, resume=a.resume)
+            _free_mem()
     if "eval" in steps:
         for e in exps:
             evaluate.run(cfg, finetune.exp_weights(paths, rnd, e), rnd, e)
+            _free_mem()
     if "winner" in steps:
         pick_winner(cfg, paths, rnd)
     if "significance" in steps:

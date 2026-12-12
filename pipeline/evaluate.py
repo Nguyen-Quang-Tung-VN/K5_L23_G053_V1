@@ -223,9 +223,10 @@ def run(cfg: dict, weights, rnd: int, exp: str, preds: pd.DataFrame | None = Non
             print(f"[eval] synced {local_dir} -> {drive_dir}")
 
     collect_results(paths)
-    a, h = metrics["all"], metrics.get("test_hard", {})
+    a, h, n = metrics["all"], metrics.get("test_hard", {}), metrics.get("test_normal", {})
     print(f"[eval] {exp} (round {rnd}): mAP50={a['mAP50']:.4f} mAP={a['mAP']:.4f} | "
-          f"test_hard mAP50={h.get('mAP50', float('nan')):.4f} mAP={h.get('mAP', float('nan')):.4f}")
+          f"test_hard mAP50={h.get('mAP50', float('nan')):.4f} mAP={h.get('mAP', float('nan')):.4f} | "
+          f"test_normal mAP50={n.get('mAP50', float('nan')):.4f} mAP={n.get('mAP', float('nan')):.4f}")
     print("[eval] top edge cases by impact:\n", impact.head(8)[["type", "edge_case", "value", "impact"]])
     return metrics
 

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -106,11 +107,21 @@ def summarize(gt_out, pr_out, w_c, cfg) -> dict:
     }
 
 
+def _local_mining_dir(drive_dir: Path, rnd: int) -> Path | None:
+    """Write mining artifacts locally in /content/work when target is on Google Drive to avoid FUSE OSError."""
+    work = Path("/content/work")
+    if drive_dir.as_posix().startswith("/content/drive/") and work.is_dir():
+        return work / "runs" / f"round_{rnd}" / "mining"
+    return None
+
+
 def run(cfg: dict, rnd: int, weights=None, exclude: set | None = None, preds: pd.DataFrame | None = None,
         repredict: bool = False) -> pd.DataFrame:
     paths = Paths(cfg)
     mcfg, ecfg = cfg["mining"], cfg["eval"]
-    out = paths.round_dir(rnd) / "mining"
+    drive_dir = paths.round_dir(rnd) / "mining"
+    local_dir = _local_mining_dir(drive_dir, rnd)
+    out = local_dir if local_dir is not None else drive_dir
     out.mkdir(parents=True, exist_ok=True)
 
     images, gt = load_split(paths, "pool")
@@ -119,33 +130,44 @@ def run(cfg: dict, rnd: int, weights=None, exclude: set | None = None, preds: pd
     print(f"[mine] round {rnd}: pool images = {len(images)} (excluded {len(exclude)})")
 
     pred_file = out / "preds_pool.csv.gz"
-    if preds is None:
-        if pred_file.exists() and not repredict:
-            preds = load_preds(pred_file)
+    drive_pred = drive_dir / "preds_pool.csv.gz"
+    try:
+        if preds is None:
+            if pred_file.exists() and not repredict:
+                preds = load_preds(pred_file)
+            elif local_dir is not None and drive_pred.exists() and not repredict:
+                shutil.copyfile(drive_pred, pred_file)
+                preds = load_preds(pred_file)
+            else:
+                if weights is None:
+                    raise ValueError("weights required to predict on pool")
+                img_paths = [paths.image_path("pool", n) for n in images["name"]]
+                preds = predict_images(weights, img_paths, imgsz=ecfg["imgsz"], conf=mcfg["pred_conf_save"],
+                                       max_det=ecfg["max_det"], batch=ecfg["batch"], chunk=ecfg.get("chunk", 1000))
+                save_preds(preds, pred_file)
         else:
-            if weights is None:
-                raise ValueError("weights required to predict on pool")
-            img_paths = [paths.image_path("pool", n) for n in images["name"]]
-            preds = predict_images(weights, img_paths, imgsz=ecfg["imgsz"], conf=mcfg["pred_conf_save"],
-                                   max_det=ecfg["max_det"], batch=ecfg["batch"], chunk=ecfg.get("chunk", 1000))
             save_preds(preds, pred_file)
-    else:
-        save_preds(preds, pred_file)
 
-    _, base_boxes = load_split(paths, "base")
-    w_c = mining_class_weights(base_boxes, cfg)
-    scores, gt_out, pr_out = compute_hard_scores(images, gt, preds, w_c, mcfg, small_area=cfg["small_area"])
-    scores["unc_score"] = uncertainty_scores(scores["name"], preds, w_c, mcfg).to_numpy()
+        _, base_boxes = load_split(paths, "base")
+        w_c = mining_class_weights(base_boxes, cfg)
+        scores, gt_out, pr_out = compute_hard_scores(images, gt, preds, w_c, mcfg, small_area=cfg["small_area"])
+        scores["unc_score"] = uncertainty_scores(scores["name"], preds, w_c, mcfg).to_numpy()
 
-    scores.to_csv(out / "hard_scores.csv", index=False)
-    gt_out.to_csv(out / "gt_errors.csv.gz", index=False, compression="gzip")
-    pr_out.to_csv(out / "pred_errors.csv.gz", index=False, compression="gzip")
-    summary = summarize(gt_out, pr_out, w_c, cfg)
-    summary.update({"round": rnd, "weights": str(weights), "n_pool_images": int(len(images)),
-                    # how well the label-free score finds the same images as the label-based one
-                    "spearman_unc_vs_hard": round(float(scores["unc_score"].corr(scores["hard_score"],
-                                                                                method="spearman")), 4)})
-    (out / "mining_summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False))
+        scores.to_csv(out / "hard_scores.csv", index=False)
+        gt_out.to_csv(out / "gt_errors.csv.gz", index=False, compression="gzip")
+        pr_out.to_csv(out / "pred_errors.csv.gz", index=False, compression="gzip")
+        summary = summarize(gt_out, pr_out, w_c, cfg)
+        summary.update({"round": rnd, "weights": str(weights), "n_pool_images": int(len(images)),
+                        # how well the label-free score finds the same images as the label-based one
+                        "spearman_unc_vs_hard": round(float(scores["unc_score"].corr(scores["hard_score"],
+                                                                                    method="spearman")), 4)})
+        (out / "mining_summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    finally:
+        if local_dir is not None and local_dir.exists():
+            drive_dir.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(local_dir, drive_dir, dirs_exist_ok=True, copy_function=shutil.copyfile)
+            print(f"[mine] synced {local_dir} -> {drive_dir}")
+
     print(f"[mine] top-5 hard:\n{scores.head(5)[['name', 'hard_score', 'n_fn', 'n_fp', 'timeofday']]}")
     return scores
 

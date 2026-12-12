@@ -131,11 +131,15 @@ experiments:           # n_new = ảnh MỚI từ pool (tốn nhãn) ; n_easy = 
   E3_mix70:   {source: hard,   n_new: 1400, n_easy: 600}   # phương pháp 2: trộn 70:30
   E4_mix50:   {source: hard,   n_new: 1000, n_easy: 1000}  # ablation tỷ lệ trộn 50:50
   E5_uncertainty: {source: uncertainty, n_new: 1400, n_easy: 600}  # như E3 nhưng chọn ảnh KHÔNG cần nhãn
+  # Vòng 2 tích lũy chống quên (replay ảnh khó R1 + ảnh dễ D_base, đào tiếp từ model thắng R1):
+  R2_hard100:     {source: hard, n_new: 2000, n_easy: 0}
+  R2_mix70_cumul: {source: hard, n_new: 2000, n_easy: 600, replay_prev_rounds: 0.5}
+  R2_mix70_4k:    {source: hard, n_new: 4000, n_easy: 1000, replay_prev_rounds: 0.5}
 # control: true = không bao giờ được chọn làm winner (vẫn hiện trong bảng so sánh)
 
 rounds:
   1: {experiments: [E0_continue, E1_random, E2_hard100, E3_mix70, E4_mix50, E5_uncertainty]}
-  2: {experiments: [auto]}   # auto = lặp lại cấu hình thắng của vòng trước, khởi tạo từ model thắng
+  2: {experiments: [R2_mix70_cumul], lr0: 0.0004, epochs: 20, patience: 8}
 
 winner_metric: mAP50         # mAP50 (chính) | mAP (phụ) | ...
 winner_slice: all            # all | test_hard | night | ...
@@ -144,7 +148,7 @@ winner_slice: all            # all | test_hard | night | ...
 significance:
   n_boot: 500                # số lần lấy mẫu lại (CPU; giảm --n-boot 200 nếu vội)
   reference: [E1_random, E0_continue, baseline]   # so mỗi thí nghiệm với các mốc này
-  slices: [all, test_hard]   # thêm night, rain_snow, has_rare nếu dư thời gian (mỗi slice ~ cùng thời gian)
+  slices: [all, test_hard, test_normal]           # thêm night, rain_snow, has_rare nếu dư thời gian
 
 # ---------------------------------------------------------------------
 # 5. Đánh giá

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import time
 from pathlib import Path
 
@@ -146,7 +147,12 @@ def run(cfg: dict, rnd: int, n_boot: int | None = None, slices: list[str] | None
     scfg = cfg.get("significance") or {}
     metric = cfg.get("winner_metric", "mAP")
     n_boot = int(n_boot or scfg.get("n_boot", 1000))
-    out = paths.round_dir(rnd) / "significance"
+    drive_out = paths.round_dir(rnd) / "significance"
+    work = Path("/content/work")
+    local_out = (work / "runs" / f"round_{rnd}" / "significance") if (
+        drive_out.as_posix().startswith("/content/drive/") and work.is_dir()
+    ) else None
+    out = local_out if local_out is not None else drive_out
     out.mkdir(parents=True, exist_ok=True)
 
     images, boxes = load_split(paths, "test")
@@ -223,10 +229,14 @@ def run(cfg: dict, rnd: int, n_boot: int | None = None, slices: list[str] | None
                      f"{r.delta * 100:+.2f} | [{r.ci_low * 100:+.2f}, {r.ci_high * 100:+.2f}] | {r.p_le_0:.3f} | "
                      f"{'✔' if r.significant else ''} |")
     (out / "bootstrap_ci.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if local_out is not None and local_out.exists():
+        drive_out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(local_out, drive_out, dirs_exist_ok=True, copy_function=shutil.copyfile)
+        print(f"[significance] synced {local_out} -> {drive_out}")
     if len(df):
         print(df[df["slice"] == df["slice"].iloc[0]][["exp", "reference", "delta", "ci_low", "ci_high",
                                                       "significant"]].round(4).to_string(index=False))
-    print(f"[significance] -> {out / 'bootstrap_ci.csv'}")
+    print(f"[significance] -> {drive_out / 'bootstrap_ci.csv'}")
     return df
 
 

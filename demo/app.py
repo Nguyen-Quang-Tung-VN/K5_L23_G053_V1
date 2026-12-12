@@ -101,7 +101,7 @@ def build_ui(cfg):
             tbl = gr.Dataframe(label="Số object phát hiện theo class")
             btn.click(compare, [a, b, ex, up, conf], [out_a, out_b, tbl])
         with gr.Tab("Kết quả số liệu"):
-            sl = gr.Dropdown(["all", "test_hard", "night", "daytime", "rain_snow", "has_rare", "many_small", "crowded"],
+            sl = gr.Dropdown(["all", "test_hard", "test_normal", "night", "daytime", "rain_snow", "has_rare", "many_small", "crowded"],
                              value="all", label="Lát cắt")
             res = gr.Dataframe()
             sl.change(results, sl, res)

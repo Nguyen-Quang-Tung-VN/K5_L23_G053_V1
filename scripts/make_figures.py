@@ -55,7 +55,7 @@ def fig_impact(paths: Paths, cfg, out: Path, top: int = 12):
         return
     metric = cfg.get("winner_metric", "mAP50")
     d = pd.read_csv(f)
-    d = d[(d["impact"] > 0) & (d["edge_case"] != "test_hard")]
+    d = d[(d["impact"] > 0) & (~d["edge_case"].isin(["test_hard", "test_normal"]))]
     dropped = d[(d["type"] == "class") & d["edge_case"].isin(NOTE_ONLY_CLASSES)]
     d = d.drop(dropped.index)
     # two units -> two panels, never one shared axis
@@ -83,7 +83,7 @@ def fig_map(df: pd.DataFrame, cfg, out: Path, rnd: int):
     if metric not in df.columns:
         metric = "mAP"
     ylabel = "mAP@0.50" if metric == "mAP50" else ("mAP@0.5:0.95" if metric == "mAP" else metric)
-    slices = [s for s in ["all", "test_hard", "night", "has_rare"] if s in df["slice"].unique()]
+    slices = [s for s in ["all", "test_hard", "test_normal", "night", "has_rare"] if s in df["slice"].unique()]
     d = df[df["round"].isin([0, rnd]) & df["slice"].isin(slices)]
     if d.empty:
         return
@@ -165,7 +165,8 @@ def fig_rounds(df: pd.DataFrame, cfg, paths: Paths, out: Path):
     if len(pts) < 2:
         return
     fig, ax = plt.subplots(figsize=(7, 4))
-    for i, s in enumerate(["all", "test_hard"]):
+    round_slices = [s for s in ["all", "test_hard", "test_normal"] if s in df["slice"].unique()]
+    for i, s in enumerate(round_slices):
         ys = [df[(df["round"] == rr) & (df["exp"] == e) & (df["slice"] == s)][metric].mean() for _, rr, e in pts]
         ax.plot(range(len(pts)), ys, color=SERIES[i], lw=2, marker="o", ms=8, label=s)
         ax.annotate(f"{ys[-1]:.3f}", (len(pts) - 1, ys[-1]), textcoords="offset points", xytext=(8, 0),
@@ -183,7 +184,7 @@ def fig_bootstrap(paths: Paths, cfg, out: Path, rnd: int):
         return
     d = pd.read_csv(f)
     metric = str(d["metric"].iloc[0]) if "metric" in d.columns and len(d) else cfg.get("winner_metric", "mAP50")
-    slices = [s for s in ["all", "test_hard"] if s in set(d["slice"])]
+    slices = [s for s in ["all", "test_hard", "test_normal"] if s in set(d["slice"])]
     refs = list(dict.fromkeys(d["reference"]))
     if not slices:
         return

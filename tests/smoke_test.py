@@ -137,7 +137,7 @@ def main():
     assert top["has_rare"].mean() >= scores["has_rare"].mean(), "miner should favour rare classes"
     res = pd.read_csv(paths.results_csv)
     assert set(res["exp"]) == {"baseline", *cfg["experiments"]}
-    assert {"all", "test_hard", "night"} <= set(res["slice"])
+    assert {"all", "test_hard", "test_normal", "night"} <= set(res["slice"])
     assert w["exp"] == "E3_mix70" and w["metric"] == "mAP50", w
     # E0: replay only, no pool image ; E5: picked without GT, scores present
     assert (paths.round_dir(1) / "E0_continue" / "new_images.txt").read_text().split() == []
@@ -182,6 +182,21 @@ def main():
     subprocess.run([sys.executable, str(ROOT / "scripts" / "make_figures.py"), "--out", str(fig_dir)], check=True)
     figs = sorted(p.name for p in fig_dir.glob("*.png"))
     assert len(figs) == 6, figs
+
+    # Round 2 cumulative replay + diagnostics + extended figures check
+    cfg["experiments"]["R2_mix70_cumul"] = {"source": "hard", "n_new": 20, "n_easy": 10, "replay_prev_rounds": 0.5}
+    r2_scores = mine.run(cfg, 2, preds=fake_preds(pool_img, pool_box, cfg, 0.45, 21), exclude=run_round.used_images(paths, 2))
+    r2_info = build_mix.build(cfg, 2, "R2_mix70_cumul", r2_scores)
+    assert r2_info["n_prev_hard"] > 0 and (paths.round_dir(2) / "R2_mix70_cumul" / "prev_hard_images.txt").exists(), r2_info
+    evaluate.run(cfg, "fake_R2.pt", 2, "R2_mix70_cumul", preds=fake_preds(test_img, test_box, cfg, 0.52, 22))
+    from pipeline import diagnostics
+    diag_dir = diagnostics.run(cfg)
+    for fname in ["plasticity_stability_gate.csv", "tide_oracle_baseline.csv",
+                  "timeofday_weather_matrix.csv", "condition_attribute_matrix.csv", "rescued_summary.json"]:
+        assert (diag_dir / fname).exists(), fname
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "make_extended_figures.py"), "--out", str(fig_dir)], check=True)
+    ext_figs = sorted(p.name for p in fig_dir.glob("*.png"))
+    assert len(ext_figs) == 10, ext_figs
 
     print(f"\nSMOKE TEST PASSED  ({tmp})")
     print(f"night share: pool={scores['timeofday'].eq('night').mean():.2f}  top-40={top['timeofday'].eq('night').mean():.2f}")
