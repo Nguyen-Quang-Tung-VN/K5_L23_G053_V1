@@ -1,14 +1,18 @@
 data/raw/*
 data/work/*
+data/*.zip
 runs/*
 !data/raw/.gitkeep
 !data/work/.gitkeep
 !runs/.gitkeep
 *.pt
+*.onnx
 *.cache
 __pycache__/
 .ipynb_checkpoints/
 reports/figures/*.png
+reports/figures/*.jpg
 
 # figures rendered locally (make_figures.py --out figures)
 figures/*.png
+figures/*.jpg

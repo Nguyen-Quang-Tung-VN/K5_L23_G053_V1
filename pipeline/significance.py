@@ -165,9 +165,10 @@ def run(cfg: dict, rnd: int, n_boot: int | None = None, slices: list[str] | None
     if len(preds) < 2:
         raise SystemExit(f"need >= 2 evaluated models for round {rnd}, found {list(preds)}")
 
+    prev_pref = f"R{rnd - 1}_"
     refs = [r for r in scfg.get("reference", ["E1_random", "baseline"]) if r in preds]
-    refs += [k for k in preds if k.startswith(f"R{rnd - 1}_")]
-    exps = [k for k in preds if k != "baseline" and not k.startswith("R")]
+    refs += [k for k in preds if k.startswith(prev_pref)]
+    exps = [k for k in preds if k != "baseline" and not k.startswith(prev_pref)]
     print(f"[significance] round {rnd}: models={list(preds)} refs={refs} n_boot={n_boot}")
 
     t0 = time.time()
