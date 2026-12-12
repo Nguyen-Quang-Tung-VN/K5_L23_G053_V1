@@ -13,6 +13,7 @@
 | 2026-12-12 | 1 | E3_mix70 | baseline | 1400 | 600 | 72.64 | 48.97 | 73.06 | 67.16 | 60.10 | 61.46 | 1.33 | Hưng | Colab T4, 25 epochs, batch=8, imgsz=960 (`71fd3b5`) |
 | 2026-12-12 | 1 | E4_mix50 | baseline | 1000 | 1000 | 72.62 | 48.79 | 72.97 | 67.39 | 60.32 | 61.08 | 1.22 | Học | Colab T4, 25 epochs, batch=8, imgsz=960, 50:50 hard:easy, GPU giờ chỉ tính huấn luyện (`93e269e`) |
 | | 1 | E5_uncertainty | baseline | 2800 | 1200 | | | | | | | | Tùng | label-free uncertainty, 30 epochs |
+| 2026-12-12 | 2 | scen2_E1_random | round_1/E1_random | 2000 | 0 | 72.30 | 48.74 | 72.46 | 67.37 | 59.45 | 61.23 | 0.64 | A Tuấn | Kaggle T4, dừng sớm sau 11/25 epoch, tốt nhất ở epoch 1; GPU giờ chỉ tính huấn luyện (`9947223`) |
 | | 2 | (winner) | round_1 winner | | | | | | | | | | | |
 
 ## Quyết định
