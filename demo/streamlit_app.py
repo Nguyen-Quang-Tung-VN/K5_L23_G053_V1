@@ -305,14 +305,16 @@ def build_dynamic_rq_rows(ps_df: pd.DataFrame, paths_obj: Paths) -> pd.DataFrame
             "Kết luận": f"{top_e} dẫn đầu ✔",
             "Bằng chứng thực đo": f"{chain}{norm_txt}",
         })
-    # RQ3: Round 2
+    # RQ3: Multi-round (R2/R3)
     if not r2.empty and r1_best is not None:
         r2_best = r2.sort_values(pcol, ascending=False).iloc[0]
         d_r2 = float(r2_best[pcol]) - float(r1_best[pcol])
+        max_rnd = int(r2["round"].max())
+        q_rnd = f"Vòng 2–{max_rnd}" if max_rnd >= 3 else "Vòng 2"
         rows.append({
             "RQ": "RQ3",
-            "Câu hỏi": "Lặp Vòng 2 có tiếp tục cải thiện so với Vòng 1 không?",
-            "Kết luận": f"Tăng thêm ({r2_best['release_gate']}) ✔" if d_r2 > 0 else f"Chạm ngưỡng ({r2_best['release_gate']})",
+            "Câu hỏi": f"Lặp {q_rnd} có tiếp tục cải thiện so với Vòng 1 không?",
+            "Kết luận": f"Tăng thêm ({r2_best['label']}) ✔" if d_r2 > 0 else f"Chạm ngưỡng ({r2_best['release_gate']})",
             "Bằng chứng thực đo": f"{r2_best['label']} ({r2_best[pcol]:.2f}%) vs R1 {r1_best['exp']} ({r1_best[pcol]:.2f}%): Δ = {d_r2:+.2f}% (so với Baseline: {r2_best['delta_all']:+.2f}%)",
         })
     else:
@@ -413,11 +415,14 @@ with st.sidebar:
         f"- Seed cố định: `{cfg.get('seed', 42)}` · Paired Bootstrap 95% CI"
     )
 
+_has_r3 = (paths.round_dir(3) / "winner.json").exists()
+_round_chain = "Vòng 0 → Vòng 1 → Vòng 2 → Vòng 3" if _has_r3 else "Vòng 0 → Vòng 1 → Vòng 2"
+
 st.markdown(
     f"""
     <div class="hero-banner">
       <h1>Hard Example Fine-Tuning trên BDD100K ADAS (5-Class) · {MODEL_NAME}</h1>
-      <p>Vòng lặp Data-Centric AI khép kín (Vòng 0 → Vòng 1 → Vòng 2) — Đào đúng mẫu model làm sai để vá lỗi edge case mà không quên cảnh thông thường (Test_normal).</p>
+      <p>Vòng lặp Data-Centric AI khép kín ({_round_chain}) — Đào đúng mẫu model làm sai để vá lỗi edge case mà không quên cảnh thông thường (Test_normal).</p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -435,7 +440,6 @@ _tab2_lbl = (
     f"2️⃣ Failure Analysis & Audit {audit_meta.get('label_issue_pct', 0):.1f}%"
     if _n_rev > 0 else "2️⃣ Failure Analysis & Audit"
 )
-_has_r3 = (paths.round_dir(3) / "winner.json").exists()
 _tab3_lbl = "3️⃣ Kết quả R1–R3 & Release Gate" if _has_r3 else "3️⃣ Kết quả R1–R2 & Release Gate"
 
 tab1, tab2, tab3, tab4, tab5 = st.tabs([
@@ -716,7 +720,17 @@ with tab2:
 
 # ============================================================================= TAB 3
 with tab3:
-    st.subheader(f"Release Gate 3 cửa & Tổng hợp kết quả Vòng 0 → Vòng 1 → Vòng 2 ({PRIMARY_LABEL})")
+    img_roadmap = ROOT / "demo" / "assets" / "kich_ban_vong1_den_vong3.png"
+    if img_roadmap.exists():
+        st.subheader("Kịch bản chọn chiến lược & Lộ trình thực đo Vòng 0 → Vòng 3")
+        st.image(
+            str(img_roadmap),
+            caption="Sơ đồ so sánh 3 chiến lược từ Top 1 Vòng 1 (E2_hard100) và lộ trình tích lũy chống quên Vòng 0 → Vòng 3 (số liệu thực đo trên D_test khóa cứng).",
+            width="stretch",
+        )
+        st.divider()
+
+    st.subheader(f"Release Gate 3 cửa & Tổng hợp kết quả {_round_chain} ({PRIMARY_LABEL})")
     if not ps_gate.empty:
         controls = {e for e, v in (cfg.get("experiments") or {}).items() if v.get("control")}
         passed_rows = ps_gate[(ps_gate["release_gate"] == "PASS") & (~ps_gate["exp"].isin(controls))].sort_values(p_all_col, ascending=False)
@@ -857,7 +871,10 @@ with tab3:
             st.dataframe(eb_df, width="stretch", hide_index=True)
 
     st.subheader("Bộ biểu đồ & ảnh ghép báo cáo chuẩn Slide (01–12)")
-    figs = sorted(list(_fig_dir.glob("*.png")) + list(_fig_dir.glob("*.jpg"))) if _fig_dir.exists() else []
+    figs = (
+        sorted(p for p in (list(_fig_dir.glob("*.png")) + list(_fig_dir.glob("*.jpg"))) if p.name[:2].isdigit())
+        if _fig_dir.exists() else []
+    )
     if figs:
         for i in range(0, len(figs), 2):
             fcols = st.columns(2)
