@@ -35,6 +35,7 @@ from pipeline.common import (  # noqa: E402
     all_slices,
     class_names,
     collect_results,
+    is_active_exp_dir,
     load_config,
     load_split,
     mining_class_weights,
@@ -179,7 +180,8 @@ def discover_local_weights() -> dict[str, str]:
     for w in sorted(p.runs.glob("round_*/*/train/weights/best.pt")):
         rnd_name = w.parents[3].name.replace("round_", "R")
         exp_name = w.parents[2].name
-        out[f"{rnd_name} · {exp_name}"] = str(w)
+        if is_active_exp_dir(exp_name):
+            out[f"{rnd_name} · {exp_name}"] = str(w)
     return out
 
 

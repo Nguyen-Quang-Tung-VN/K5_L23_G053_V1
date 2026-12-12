@@ -12,6 +12,12 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 PRED_COLS = ["name", "cls", "conf", "x1", "y1", "x2", "y2"]
+ARCHIVE_SUFFIXES = ("_4K", "_bak", "_backup", "_old")
+
+
+def is_active_exp_dir(name: str) -> bool:
+    """Exclude archived backup folders (e.g. E2_hard100_4K) while keeping active R2_mix70_4k / R3_mix70_4k."""
+    return not name.endswith(ARCHIVE_SUFFIXES)
 
 
 # ----------------------------------------------------------------------------- config
@@ -219,9 +225,15 @@ def mining_class_weights(boxes: pd.DataFrame, cfg) -> np.ndarray:
 def collect_results(paths: Paths) -> pd.DataFrame:
     """Merge every runs/**/eval/metrics_rows.csv into runs/results.csv (safe for parallel runs and Drive FUSE)."""
     patterns = ["baseline/eval/metrics_rows.csv", "round_*/*/eval/metrics_rows.csv"]
-    files = sorted({p for pat in patterns for p in paths.runs.glob(pat) if p.is_file()})
+    files = sorted({
+        p for pat in patterns for p in paths.runs.glob(pat)
+        if p.is_file() and (p.parent.parent.name == "baseline" or is_active_exp_dir(p.parent.parent.name))
+    })
     if not files:
-        files = sorted(paths.runs.rglob("eval/metrics_rows.csv"))
+        files = sorted(
+            p for p in paths.runs.rglob("eval/metrics_rows.csv")
+            if p.parent.parent.name == "baseline" or is_active_exp_dir(p.parent.parent.name)
+        )
     if not files:
         return pd.DataFrame()
     df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from pipeline import evaluate, finetune  # noqa: E402
-from pipeline.common import Paths, collect_results, load_config  # noqa: E402
+from pipeline.common import Paths, collect_results, is_active_exp_dir, load_config  # noqa: E402
 
 
 def discover_cached_evals(paths: Paths) -> list[tuple[int, str, Path]]:
@@ -32,7 +32,8 @@ def discover_cached_evals(paths: Paths) -> list[tuple[int, str, Path]]:
         except (IndexError, ValueError):
             continue
         for p in sorted(rdir.glob("*/eval/preds_test.csv.gz")):
-            items.append((rnd, p.parent.parent.name, p))
+            if is_active_exp_dir(p.parent.parent.name):
+                items.append((rnd, p.parent.parent.name, p))
     return items
 
 

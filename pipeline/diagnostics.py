@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from pipeline.common import Paths, class_names, collect_results, load_config, load_preds, load_split
+from pipeline.common import Paths, class_names, collect_results, is_active_exp_dir, load_config, load_preds, load_split
 from pipeline.evaluate import build_coco_gt, coco_eval_slices, size_bucket
 from pipeline.matching import analyze, iou_matrix
 
@@ -63,7 +63,8 @@ def discover_evaluated_models(paths: Paths) -> dict[str, tuple[int, str, Path]]:
             continue
         for p in sorted(rdir.glob("*/eval/preds_test.csv.gz")):
             exp = p.parent.parent.name
-            out[f"R{rnd}_{exp}"] = (rnd, exp, p)
+            if is_active_exp_dir(exp):
+                out[f"R{rnd}_{exp}"] = (rnd, exp, p)
     return out
 
 

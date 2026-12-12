@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from pipeline.common import Paths, all_slices, class_names, load_config, load_preds, load_split
+from pipeline.common import Paths, all_slices, class_names, is_active_exp_dir, load_config, load_preds, load_split
 from pipeline.evaluate import build_coco_gt, quiet
 
 REC_THRS = np.linspace(0.0, 1.0, 101)
@@ -136,7 +136,8 @@ def find_models(cfg, paths: Paths, rnd: int) -> dict[str, Path]:
             if f.exists():
                 models[f"R{rnd - 1}_{w['exp']}"] = f
     for f in sorted(paths.round_dir(rnd).glob("*/eval/preds_test.csv.gz")):
-        models[f.parent.parent.name] = f
+        if is_active_exp_dir(f.parent.parent.name):
+            models[f.parent.parent.name] = f
     return models
 
 

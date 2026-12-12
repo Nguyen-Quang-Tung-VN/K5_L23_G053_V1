@@ -26,7 +26,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from pipeline.common import Paths, collect_results, load_config, names_yaml_dict  # noqa: E402
+from pipeline.common import Paths, collect_results, is_active_exp_dir, load_config, names_yaml_dict  # noqa: E402
 
 
 def main():
@@ -64,7 +64,8 @@ def main():
     for w in sorted(paths.runs.glob("round_*/*/train/weights/best.pt")):
         rnd = int(w.parents[3].name.split("_")[1])
         exp = w.parents[2].name
-        models.append((rnd, exp, w))
+        if is_active_exp_dir(exp):
+            models.append((rnd, exp, w))
 
     res_df = collect_results(paths)
     test_map = {}
