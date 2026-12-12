@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from pipeline.common import Paths, all_slices, class_names, find_winner_file, is_active_exp_dir, load_config, load_preds, load_split
+from pipeline.common import Paths, all_slices, class_names, find_run_file, find_winner_file, is_active_exp_dir, load_config, load_preds, load_split
 from pipeline.evaluate import build_coco_gt, quiet
 
 REC_THRS = np.linspace(0.0, 1.0, 101)
@@ -132,12 +132,14 @@ def find_models(cfg, paths: Paths, rnd: int) -> dict[str, Path]:
         wf = find_winner_file(paths, rnd - 1)
         if wf is not None:
             w = json.loads(wf.read_text(encoding="utf-8"))
-            f = paths.round_dir(rnd - 1) / w["exp"] / "eval" / "preds_test.csv.gz"
+            f = find_run_file(paths, f"round_{rnd - 1}", w["exp"], "eval", "preds_test.csv.gz")
             if f.exists():
                 models[f"R{rnd - 1}_{w['exp']}"] = f
-    for f in sorted(paths.round_dir(rnd).glob("*/eval/preds_test.csv.gz")):
-        if is_active_exp_dir(f.parent.parent.name):
-            models[f.parent.parent.name] = f
+    for root_r in [paths.round_dir(rnd), Path("/content/work/runs") / f"round_{rnd}"]:
+        if root_r.is_dir():
+            for f in sorted(root_r.glob("*/eval/preds_test.csv.gz")):
+                if is_active_exp_dir(f.parent.parent.name):
+                    models[f.parent.parent.name] = f
     return models
 
 

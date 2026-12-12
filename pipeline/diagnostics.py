@@ -56,15 +56,18 @@ def discover_evaluated_models(paths: Paths) -> dict[str, tuple[int, str, Path]]:
     b = paths.runs / "baseline" / "eval" / "preds_test.csv.gz"
     if b.exists():
         out["baseline"] = (0, "baseline", b)
-    for rdir in sorted(paths.runs.glob("round_*")):
-        try:
-            rnd = int(rdir.name.split("_")[1])
-        except (IndexError, ValueError):
+    for base_runs in [paths.runs, Path("/content/work/runs")]:
+        if not base_runs.is_dir():
             continue
-        for p in sorted(rdir.glob("*/eval/preds_test.csv.gz")):
-            exp = p.parent.parent.name
-            if is_active_exp_dir(exp):
-                out[f"R{rnd}_{exp}"] = (rnd, exp, p)
+        for rdir in sorted(base_runs.glob("round_*")):
+            try:
+                rnd = int(rdir.name.split("_")[1])
+            except (IndexError, ValueError):
+                continue
+            for p in sorted(rdir.glob("*/eval/preds_test.csv.gz")):
+                exp = p.parent.parent.name
+                if is_active_exp_dir(exp):
+                    out[f"R{rnd}_{exp}"] = (rnd, exp, p)
     return out
 
 

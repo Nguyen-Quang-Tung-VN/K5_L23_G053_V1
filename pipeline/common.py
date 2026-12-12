@@ -251,6 +251,12 @@ def collect_results(paths: Paths) -> pd.DataFrame:
         p for pat in patterns for p in paths.runs.glob(pat)
         if p.is_file() and (p.parent.parent.name == "baseline" or is_active_exp_dir(p.parent.parent.name))
     })
+    local_runs = Path("/content/work/runs")
+    if paths.runs.as_posix().startswith("/content/drive/") and local_runs.is_dir():
+        files += sorted({
+            p for pat in patterns for p in local_runs.glob(pat)
+            if p.is_file() and (p.parent.parent.name == "baseline" or is_active_exp_dir(p.parent.parent.name))
+        })
     if not files:
         files = sorted(
             p for p in paths.runs.rglob("eval/metrics_rows.csv")
