@@ -131,15 +131,17 @@ experiments:           # n_new = ảnh MỚI từ pool (tốn nhãn) ; n_easy = 
   E3_mix70:   {source: hard,   n_new: 1400, n_easy: 600}   # phương pháp 2: trộn 70:30
   E4_mix50:   {source: hard,   n_new: 1000, n_easy: 1000}  # ablation tỷ lệ trộn 50:50
   E5_uncertainty: {source: uncertainty, n_new: 1400, n_easy: 600}  # như E3 nhưng chọn ảnh KHÔNG cần nhãn
-  # Vòng 2 tích lũy chống quên (replay ảnh khó R1 + ảnh dễ D_base, đào tiếp từ model thắng R1):
+  # Vòng 2 & Vòng 3 tích lũy chống quên (replay ảnh khó các vòng trước + ảnh dễ D_base):
   R2_hard100:     {source: hard, n_new: 2000, n_easy: 0}
   R2_mix70_cumul: {source: hard, n_new: 2000, n_easy: 600, replay_prev_rounds: 0.5}
   R2_mix70_4k:    {source: hard, n_new: 4000, n_easy: 1000, replay_prev_rounds: 0.5}
+  R3_mix70_4k:    {source: hard, n_new: 4000, n_easy: 1000, replay_prev_rounds: 0.5}
 # control: true = không bao giờ được chọn làm winner (vẫn hiện trong bảng so sánh)
 
 rounds:
   1: {experiments: [E0_continue, E1_random, E2_hard100, E3_mix70, E4_mix50, E5_uncertainty]}
-  2: {experiments: [R2_mix70_cumul], lr0: 0.0004, epochs: 20, patience: 8}
+  2: {experiments: [R2_mix70_4k], lr0: 0.0004, epochs: 20, close_mosaic: 6, patience: 8}
+  3: {experiments: [R3_mix70_4k], lr0: 0.00025, epochs: 15, close_mosaic: 5, patience: 6}
 
 winner_metric: mAP50         # mAP50 (chính) | mAP (phụ) | ...
 winner_slice: all            # all | test_hard | night | ...
