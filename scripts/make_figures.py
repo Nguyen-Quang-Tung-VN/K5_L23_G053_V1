@@ -25,7 +25,7 @@ import pandas as pd  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pipeline.common import ROOT, Paths, class_names, collect_results, load_config  # noqa: E402
+from pipeline.common import ROOT, Paths, class_names, collect_results, find_run_file, find_winner_file, load_config  # noqa: E402
 
 # Validated categorical order (fixed, never cycled) + diverging pair with gray midpoint.
 SERIES = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -158,8 +158,11 @@ def fig_rounds(df: pd.DataFrame, cfg, paths: Paths, out: Path):
     ylabel = "mAP@0.50" if metric == "mAP50" else ("mAP@0.5:0.95" if metric == "mAP" else metric)
     pts = [("baseline", 0, "baseline")]
     r = 1
-    while (paths.round_dir(r) / "winner.json").exists():
-        w = json.loads((paths.round_dir(r) / "winner.json").read_text())
+    while True:
+        wf = find_winner_file(paths, r)
+        if wf is None:
+            break
+        w = json.loads(wf.read_text(encoding="utf-8"))
         pts.append((f"vòng {r}\n{w['exp']}", r, w["exp"]))
         r += 1
     if len(pts) < 2:
@@ -179,7 +182,7 @@ def fig_rounds(df: pd.DataFrame, cfg, paths: Paths, out: Path):
 
 
 def fig_bootstrap(paths: Paths, cfg, out: Path, rnd: int):
-    f = paths.round_dir(rnd) / "significance" / "bootstrap_ci.csv"
+    f = find_run_file(paths, f"round_{rnd}", "significance", "bootstrap_ci.csv")
     if not f.exists():
         return
     d = pd.read_csv(f)

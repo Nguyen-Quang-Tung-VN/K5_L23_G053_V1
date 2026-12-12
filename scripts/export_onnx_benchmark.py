@@ -21,7 +21,7 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from pipeline.common import Paths, collect_results, load_config  # noqa: E402
+from pipeline.common import Paths, collect_results, find_run_file, load_config  # noqa: E402
 
 
 def pick_best_local_weights(paths: Paths, cfg: dict) -> tuple[str, Path]:
@@ -34,7 +34,7 @@ def pick_best_local_weights(paths: Paths, cfg: dict) -> tuple[str, Path]:
         sub = df[(df["slice"] == "all") & (~df["exp"].isin(controls))].sort_values(col, ascending=False)
         for r in sub.itertuples():
             cand = (paths.baseline_weights() if int(r.round) == 0
-                    else paths.round_dir(int(r.round)) / str(r.exp) / "train" / "weights" / "best.pt")
+                    else find_run_file(paths, f"round_{int(r.round)}", str(r.exp), "train", "weights", "best.pt"))
             if cand.exists():
                 lbl = "baseline" if int(r.round) == 0 else f"R{int(r.round)}_{r.exp}"
                 return lbl, cand

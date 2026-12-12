@@ -20,7 +20,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from pipeline.common import Paths, class_names, load_config, load_preds, load_split  # noqa: E402
+from pipeline.common import Paths, class_names, find_run_file, load_config, load_preds, load_split  # noqa: E402
 from pipeline.diagnostics import export_cvat_xml  # noqa: E402
 from pipeline.matching import iou_matrix  # noqa: E402
 
@@ -72,6 +72,8 @@ def draw_boxes_bgr(img_bgr, gt_df, pr_df, names, conf_thr=0.30, highlight_fp_mas
 def make_rescued_grid(cfg, paths: Paths, out_fig: Path):
     names = class_names(cfg)
     diag = paths.runs / "diagnostics"
+    if not (diag / "plasticity_stability_gate.csv").exists() and Path("/content/work/runs/diagnostics/plasticity_stability_gate.csv").exists():
+        diag = Path("/content/work/runs/diagnostics")
     ps_csv = diag / "plasticity_stability_gate.csv"
     win_tag = None
     win_rnd, win_exp = 1, "E2_hard100"
@@ -96,8 +98,8 @@ def make_rescued_grid(cfg, paths: Paths, out_fig: Path):
     rc_csv = diag / f"rescued_cases_{win_tag}.csv"
     rc = pd.read_csv(rc_csv)
     _, test_boxes = load_split(paths, "test")
-    base_pr = load_preds(paths.runs / "baseline" / "eval" / "preds_test.csv.gz")
-    win_pr = load_preds(paths.round_dir(win_rnd) / win_exp / "eval" / "preds_test.csv.gz")
+    base_pr = load_preds(find_run_file(paths, "baseline", "eval", "preds_test.csv.gz"))
+    win_pr = load_preds(find_run_file(paths, f"round_{win_rnd}", win_exp, "eval", "preds_test.csv.gz"))
 
     picks: list[str] = []
     for cond in [

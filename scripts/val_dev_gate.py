@@ -58,14 +58,18 @@ def main():
     }
     dev_yaml.write_text(yaml.safe_dump(data_spec, sort_keys=False, allow_unicode=True), encoding="utf-8")
 
-    models: list[tuple[int, str, Path]] = []
+    found: dict[tuple[int, str], Path] = {}
     if paths.baseline_weights().exists():
-        models.append((0, "baseline", paths.baseline_weights()))
-    for w in sorted(paths.runs.glob("round_*/*/train/weights/best.pt")):
-        rnd = int(w.parents[3].name.split("_")[1])
-        exp = w.parents[2].name
-        if is_active_exp_dir(exp):
-            models.append((rnd, exp, w))
+        found[(0, "baseline")] = paths.baseline_weights()
+    for base_runs in [paths.runs, Path("/content/work/runs")]:
+        if not base_runs.is_dir():
+            continue
+        for w in sorted(base_runs.glob("round_*/*/train/weights/best.pt")):
+            rnd = int(w.parents[3].name.split("_")[1])
+            exp = w.parents[2].name
+            if is_active_exp_dir(exp):
+                found[(rnd, exp)] = w
+    models: list[tuple[int, str, Path]] = [(r, e, p) for (r, e), p in sorted(found.items())]
 
     res_df = collect_results(paths)
     test_map = {}

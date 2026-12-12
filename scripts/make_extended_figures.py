@@ -356,6 +356,8 @@ def main():
     cfg = load_config(a.config)
     paths = Paths(cfg)
     diag_dir = paths.runs / "diagnostics"
+    if not (diag_dir / "plasticity_stability_gate.csv").exists() and (Path("/content/work/runs/diagnostics/plasticity_stability_gate.csv")).exists():
+        diag_dir = Path("/content/work/runs/diagnostics")
     out = Path(a.out)
     fig_07_weak_slice_heatmap(diag_dir, cfg, out)
     fig_08_confusion_and_tide(diag_dir, cfg, out)

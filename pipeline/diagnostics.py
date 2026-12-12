@@ -479,7 +479,15 @@ def compute_plasticity_stability_gate(paths: Paths, cfg: dict) -> pd.DataFrame:
     rare_cols = [f"{ap_prefix}{c.replace(' ', '_')}" for c in (cfg.get("rare_classes") or [])
                  if f"{ap_prefix}{c.replace(' ', '_')}" in df.columns]
 
-    ci_frames = [pd.read_csv(f) for f in sorted(paths.runs.glob("round_*/significance/bootstrap_ci.csv"))]
+    ci_map: dict[int, Path] = {}
+    for base_runs in [paths.runs, Path("/content/work/runs")]:
+        if base_runs.is_dir():
+            for f in sorted(base_runs.glob("round_*/significance/bootstrap_ci.csv")):
+                try:
+                    ci_map[int(f.parents[1].name.split("_")[1])] = f
+                except (IndexError, ValueError):
+                    pass
+    ci_frames = [pd.read_csv(f) for _, f in sorted(ci_map.items())]
     ci_df = pd.concat(ci_frames, ignore_index=True) if ci_frames else pd.DataFrame()
 
     base_rows = df[df["exp"] == "baseline"].set_index("slice")
