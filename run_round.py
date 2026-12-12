@@ -21,7 +21,7 @@ from pathlib import Path
 import pandas as pd
 
 from pipeline import build_mix, evaluate, finetune, mine, review, significance
-from pipeline.common import Paths, collect_results, find_winner_file, load_config, read_list
+from pipeline.common import Paths, collect_results, find_run_file, find_winner_file, load_config, read_list
 
 ALL_STEPS = ["mine", "build", "review", "train", "eval", "winner", "significance"]
 
@@ -40,7 +40,7 @@ def init_weights(paths: Paths, rnd: int) -> Path:
     p = Path(w["weights"])
     if p.exists():
         return p
-    fallback = finetune.exp_weights(paths, rnd - 1, w["exp"])
+    fallback = find_run_file(paths, f"round_{rnd - 1}", w["exp"], "train", "weights", "best.pt")
     return fallback if fallback.exists() else p
 
 
@@ -49,7 +49,7 @@ def used_images(paths: Paths, rnd: int) -> set[str]:
     used = set()
     for r in range(1, rnd):
         w = read_winner(paths, r)
-        used |= set(read_list(paths.round_dir(r) / w["exp"] / "new_images.txt"))
+        used |= set(read_list(find_run_file(paths, f"round_{r}", w["exp"], "new_images.txt")))
     return used
 
 
@@ -156,7 +156,8 @@ def main():
             _free_mem()
     if "eval" in steps:
         for e in exps:
-            evaluate.run(cfg, finetune.exp_weights(paths, rnd, e), rnd, e)
+            w_eval = find_run_file(paths, f"round_{rnd}", e, "train", "weights", "best.pt")
+            evaluate.run(cfg, w_eval, rnd, e)
             _free_mem()
     if "winner" in steps:
         pick_winner(cfg, paths, rnd)

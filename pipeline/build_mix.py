@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from pipeline.common import (Paths, class_col, class_names, find_winner_file, load_config, load_split, read_list,
+from pipeline.common import (Paths, class_col, class_names, find_run_file, find_winner_file, load_config, load_split, read_list,
                              write_data_yaml, write_list)
 
 
@@ -124,7 +124,7 @@ def build(cfg: dict, rnd: int, exp: str, scores: pd.DataFrame | None = None) -> 
             wf = find_winner_file(paths, r_prev)
             if wf is not None:
                 w_exp = json.loads(wf.read_text(encoding="utf-8"))["exp"]
-                prev_all.extend(read_list(paths.round_dir(r_prev) / w_exp / "new_images.txt"))
+                prev_all.extend(read_list(find_run_file(paths, f"round_{r_prev}", w_exp, "new_images.txt")))
         prev_all = [x for x in dict.fromkeys(prev_all) if x not in set(new)]
         if isinstance(rp, bool):
             prev_hard = prev_all

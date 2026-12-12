@@ -31,6 +31,17 @@ def find_winner_file(paths: "Paths", rnd: int) -> Path | None:
     return None
 
 
+def find_run_file(paths: "Paths", *parts: str) -> Path:
+    """Locate a file under runs/ on Drive or fall back to local /content/work/runs/ (Drive FUSE safeguard)."""
+    p = paths.runs.joinpath(*parts)
+    if p.exists():
+        return p
+    local_p = Path("/content/work/runs").joinpath(*parts)
+    if local_p.exists():
+        return local_p
+    return p
+
+
 # ----------------------------------------------------------------------------- config
 def load_config(path: str | os.PathLike = "configs/project.yaml") -> dict:
     if str(path) == "configs/project.yaml" and os.environ.get("PROJECT_CONFIG"):
