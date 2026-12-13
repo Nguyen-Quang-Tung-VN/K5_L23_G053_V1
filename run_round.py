@@ -64,12 +64,13 @@ def pick_winner(cfg, paths: Paths, rnd: int) -> dict:
     df = collect_results(paths)
     metric, sl = cfg["winner_metric"], cfg["winner_slice"]
     controls = [e for e, v in cfg["experiments"].items() if v.get("control")]  # E0 adds no data -> never "wins"
-    cand = df[(df["round"] == rnd) & (df["slice"] == sl) & ~df["exp"].isin(controls)]
+    exps = round_experiments(cfg, paths, rnd)
+    cand = df[(df["round"] == rnd) & (df["slice"] == sl) & df["exp"].isin(exps) & ~df["exp"].isin(controls)]
     cand = cand.sort_values(metric, ascending=False)
     if cand.empty:
         raise SystemExit(f"No eval results for round {rnd}.")
     best = cand.iloc[0]
-    view = df[(df["round"].isin([0, rnd])) & (df["slice"].isin(["all", "test_hard"]))]
+    view = df[(df["round"].isin([0, rnd])) & (df["exp"].isin(["baseline", *exps])) & (df["slice"].isin(["all", "test_hard"]))]
     print(view.pivot_table(index="exp", columns="slice", values=["mAP50", "mAP"]).round(4))
     w = {"round": rnd, "exp": best["exp"], "weights": best["weights"], "metric": metric, "slice": sl,
          "value": float(best[metric])}

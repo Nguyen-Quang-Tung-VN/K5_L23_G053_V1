@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import random
+import re
 import shutil
 from pathlib import Path
 
@@ -216,12 +217,14 @@ def mining_class_weights(boxes: pd.DataFrame, cfg) -> np.ndarray:
 def collect_results(paths: Paths) -> pd.DataFrame:
     """Merge every runs/**/eval/metrics_rows.csv into runs/results.csv (safe for parallel runs and Drive FUSE)."""
     patterns = ["baseline/eval/metrics_rows.csv", "round_*/*/eval/metrics_rows.csv"]
-    files = sorted({p for pat in patterns for p in paths.runs.glob(pat) if p.is_file()})
+    files = sorted({p for pat in patterns for p in paths.runs.glob(pat)
+                    if p.is_file() and re.fullmatch(r"baseline|round_\d+", p.relative_to(paths.runs).parts[0])})
     if not files:
         files = sorted(paths.runs.rglob("eval/metrics_rows.csv"))
     if not files:
         return pd.DataFrame()
     df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
+    df = df.drop_duplicates(subset=["round", "exp", "slice"], keep="last")
     df = df.sort_values(["round", "exp", "slice"]).reset_index(drop=True)
     paths.results_csv.parent.mkdir(parents=True, exist_ok=True)
     work = Path("/content/work")
