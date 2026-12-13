@@ -1,0 +1,7 @@
+# Optional dependencies for the 5-Tab Streamlit Dashboard & ONNX FPS Benchmark
+# Install alongside requirements.txt:
+#   pip install -r requirements.txt -r requirements-demo.txt
+streamlit>=1.35.0
+plotly>=5.20.0
+opencv-python-headless>=4.9.0
+onnxruntime>=1.18.0
